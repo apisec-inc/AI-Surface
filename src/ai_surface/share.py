@@ -14,13 +14,14 @@ removes it. No other command sends anything.
 
 from __future__ import annotations
 
+import contextlib
 import json
 import os
 import re
 import urllib.error
 import urllib.request
 from pathlib import Path
-from typing import Any, Optional
+from typing import Any
 
 from .integrations.core import state_dir
 
@@ -49,10 +50,8 @@ def save_state(data: dict[str, Any]) -> None:
     p = state_path()
     p.parent.mkdir(parents=True, exist_ok=True)
     p.write_text(json.dumps(data, indent=2), encoding="utf-8")
-    try:
+    with contextlib.suppress(OSError):
         os.chmod(p, 0o600)
-    except OSError:
-        pass
 
 
 def forget() -> bool:
@@ -82,8 +81,8 @@ class ShareError(RuntimeError):
     pass
 
 
-def upload(report: dict[str, Any], *, email: Optional[str], token: Optional[str],
-           repository: Optional[str], timeout: float = 30.0) -> dict[str, Any]:
+def upload(report: dict[str, Any], *, email: str | None, token: str | None,
+           repository: str | None, timeout: float = 30.0) -> dict[str, Any]:
     """POST the report to the share service. Returns the service's JSON reply."""
     body: dict[str, Any] = {"report": report, "repository": repository,
                             "tool_version": report.get("tool_version")}

@@ -420,6 +420,47 @@ def _format_inventory_comment(report: Dict[str, Any], markdown_body: str) -> str
 # ---------------------------------------------------------------------------
 
 
+
+DEFAULT_UPLOAD_URL = "https://share.ai-surface.apisec.ai"
+
+
+def _maybe_upload(report: dict[str, Any]) -> None:
+    """Post the JSON report to the APIsec workspace when an upload key is configured.
+
+    Opt-in only: nothing is sent unless the workflow sets ``upload-key``. The
+    payload is the findings summary (no source code; the local scan root is
+    replaced by the repository name). Failures never fail the job.
+    """
+    key = (os.environ.get("AI_SURFACE_UPLOAD_KEY") or "").strip()
+    if not key:
+        return
+    base = (os.environ.get("AI_SURFACE_UPLOAD_URL") or DEFAULT_UPLOAD_URL).rstrip("/")
+    repo = os.environ.get("GITHUB_REPOSITORY", "")
+    payload = dict(report)
+    payload["scan_root"] = repo.split("/")[-1] or payload.get("scan_root")
+    body = {
+        "key": key,
+        "repository": repo,
+        "ref": os.environ.get("GITHUB_REF_NAME", ""),
+        "sha": os.environ.get("GITHUB_SHA", ""),
+        "run_url": (
+            f"{os.environ.get('GITHUB_SERVER_URL', 'https://github.com')}/{repo}/actions/runs/"
+            f"{os.environ.get('GITHUB_RUN_ID', '')}"
+        ),
+        "tool_version": report.get("tool_version"),
+        "report": payload,
+    }
+    try:
+        resp = requests.post(f"{base}/ingest", json=body, timeout=30)
+        if resp.status_code == 200:
+            url = (resp.json() or {}).get("url", "")
+            print(f"Report uploaded to the APIsec workspace: {url}")
+            _set_action_output("workspace-url", url)
+        else:
+            print(f"::warning::workspace upload failed: {resp.status_code} {resp.text[:200]}")
+    except Exception as exc:  # noqa: BLE001 - never fail the job on upload
+        print(f"::warning::workspace upload failed: {exc}")
+
 def main() -> int:
     # Hard refusal: never run under ``pull_request_target``. That event
     # combines write-scoped secrets with attacker-controlled PR code and
@@ -475,6 +516,7 @@ def main() -> int:
     _set_action_output("surfaces-count", str(surfaces))
     _set_action_output("risk-count", str(risks))
     _set_action_output("json-report", str(json_path))
+    _maybe_upload(head_report)
 
     print("::endgroup::")
 

@@ -30,6 +30,14 @@ inputs:
     description: 'Token used to post PR comments. Defaults to the workflow GITHUB_TOKEN.'
     required: false
     default: ${{ github.token }}
+  upload-key:
+    description: 'Optional. The organization key shown after installing the APIsec AI Surface GitHub App. When set, the JSON report is posted to the APIsec workspace so the team sees it in one place. Source code is never uploaded.'
+    required: false
+    default: ''
+  upload-url:
+    description: 'Optional. Override the workspace ingest URL (defaults to the APIsec service).'
+    required: false
+    default: ''
 
 outputs:
   surfaces-count:
@@ -38,6 +46,8 @@ outputs:
     description: 'Number of risk indicators detected.'
   json-report:
     description: 'Path to the JSON report file (inside the runner workspace).'
+  workspace-url:
+    description: 'Link to the report in the APIsec workspace, when upload-key is set.'
 
 runs:
   using: 'docker'
@@ -49,3 +59,5 @@ runs:
     AI_SURFACE_FAIL_ON: ${{ inputs.fail-on }}
     AI_SURFACE_WRITE_INVENTORY: ${{ inputs.write-inventory }}
     AI_SURFACE_GITHUB_TOKEN: ${{ inputs.github-token }}
+    AI_SURFACE_UPLOAD_KEY: ${{ inputs.upload-key }}
+    AI_SURFACE_UPLOAD_URL: ${{ inputs.upload-url }}
