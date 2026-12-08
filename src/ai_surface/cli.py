@@ -711,6 +711,7 @@ def scan(
             from .reporters.terminal_reporter import render_terminal  # noqa: PLC0415
 
             render_terminal(report, console, verbose=verbose, governance=governance)
+            _maybe_share_hint()
         except ImportError:
             # Fallback: dump findings as JSON if terminal reporter not yet built
             data = {
@@ -752,6 +753,87 @@ def scan(
     _maybe_fail_on_severity(report, fail_on)
     _maybe_fail_on_risk(report, fail_on_risk)
     _maybe_fail_on_floor(report, always_fail_on)
+
+
+def _maybe_share_hint() -> None:
+    """One line, once per machine, after a terminal scan. Never repeated."""
+    try:
+        from . import share as _share  # noqa: PLC0415
+
+        if _share.hint_shown():
+            return
+        err_console.print(
+            "\n[dim]Share this report with your team:[/dim] [bold]ai-surface share[/bold]"
+        )
+        _share.mark_hint_shown()
+    except Exception:  # noqa: BLE001 - a hint must never break a scan
+        return
+
+
+@app.command()
+def share(
+    path: str = typer.Argument(".", help="Directory to scan and share."),
+    email: Optional[str] = typer.Option(
+        None, "--email", help="Work email to register with (asked once, then kept)."
+    ),
+    yes: bool = typer.Option(False, "--yes", "-y", help="Do not ask for confirmation."),
+    forget: bool = typer.Option(
+        False, "--forget", help="Remove the stored email and token, then exit."
+    ),
+) -> None:
+    """Scan, then upload the findings summary and print a shareable link.
+
+    Sends the same JSON the ``scan --output json`` reporter produces: surfaces,
+    risk flags, file paths and framework mappings. No source code and no secret
+    values leave the machine. A work email is asked for the first time only.
+    """
+    from . import share as _share  # noqa: PLC0415
+    from .integrations.core import resolve_root, scan_report  # noqa: PLC0415
+    from .reporters.json_reporter import report_to_dict  # noqa: PLC0415
+
+    if forget:
+        removed = _share.forget()
+        console.print("removed stored share credentials." if removed else "nothing stored.")
+        raise typer.Exit(code=0)
+
+    try:
+        root = resolve_root(path)
+    except NotADirectoryError as exc:
+        err_console.print(f"[red]error[/red]: {exc}")
+        raise typer.Exit(code=2) from exc
+
+    state = _share.load_state()
+    token = state.get("token")
+    if not token:
+        email = (email or "").strip() or typer.prompt("Work email (asked once)")
+        if not _share.valid_email(email):
+            err_console.print("[red]error[/red]: that does not look like an email address")
+            raise typer.Exit(code=2)
+
+    if not yes:
+        console.print(
+            "This sends the findings summary for "
+            f"[bold]{root.name}[/bold] to APIsec and returns a link. "
+            "No source code and no secret values are sent; the report is kept for 90 days."
+        )
+        if not typer.confirm("Continue?", default=True):
+            raise typer.Exit(code=1)
+
+    with console.status("scanning..."):
+        report = scan_report(root)
+    payload = _share.sanitize_report(report_to_dict(report))
+    try:
+        reply = _share.upload(payload, email=email, token=token, repository=root.name)
+    except _share.ShareError as exc:
+        err_console.print(f"[red]error[/red]: {exc}")
+        raise typer.Exit(code=2) from exc
+
+    if reply.get("token") and reply["token"] != token:
+        state["token"] = reply["token"]
+        if email:
+            state["email"] = email
+        _share.save_state(state)
+    console.print(f"[green]shared[/green] {len(report.findings)} findings: {reply.get('url')}")
 
 
 @app.command()

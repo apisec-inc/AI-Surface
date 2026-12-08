@@ -1,0 +1,124 @@
+"""``ai-surface share``: upload a scan's findings summary and get a link.
+
+The free tool stays offline. Sharing is an explicit, per-run choice: the user
+runs ``ai-surface share``, confirms, and the findings summary (the same JSON
+the ``--output json`` reporter emits: surfaces, risk flags, file paths, framework
+mappings) is sent to the share service, which returns a link to the hosted
+viewer. Source code is never read by this module and never sent. Secret values
+are not in the report (the secrets detector records name and type only).
+
+A work email is asked for once; the service answers with a token that is kept
+in the state directory so later shares do not ask again. ``share --forget``
+removes it. No other command sends anything.
+"""
+
+from __future__ import annotations
+
+import json
+import os
+import re
+import urllib.error
+import urllib.request
+from pathlib import Path
+from typing import Any, Optional
+
+from .integrations.core import state_dir
+
+DEFAULT_SHARE_URL = "https://share.ai-surface.apisec.ai"
+_EMAIL_RE = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
+
+
+def share_url() -> str:
+    return os.environ.get("AI_SURFACE_SHARE_URL", DEFAULT_SHARE_URL).rstrip("/")
+
+
+def state_path() -> Path:
+    return state_dir() / "share.json"
+
+
+def load_state() -> dict[str, Any]:
+    p = state_path()
+    try:
+        data = json.loads(p.read_text(encoding="utf-8"))
+        return data if isinstance(data, dict) else {}
+    except (OSError, ValueError):
+        return {}
+
+
+def save_state(data: dict[str, Any]) -> None:
+    p = state_path()
+    p.parent.mkdir(parents=True, exist_ok=True)
+    p.write_text(json.dumps(data, indent=2), encoding="utf-8")
+    try:
+        os.chmod(p, 0o600)
+    except OSError:
+        pass
+
+
+def forget() -> bool:
+    """Remove the stored email and token. Returns True if something was removed."""
+    p = state_path()
+    if p.exists():
+        p.unlink()
+        return True
+    return False
+
+
+def valid_email(value: str) -> bool:
+    return bool(_EMAIL_RE.match(value.strip()))
+
+
+def hint_shown() -> bool:
+    return bool(load_state().get("hint_shown"))
+
+
+def mark_hint_shown() -> None:
+    st = load_state()
+    st["hint_shown"] = True
+    save_state(st)
+
+
+class ShareError(RuntimeError):
+    pass
+
+
+def upload(report: dict[str, Any], *, email: Optional[str], token: Optional[str],
+           repository: Optional[str], timeout: float = 30.0) -> dict[str, Any]:
+    """POST the report to the share service. Returns the service's JSON reply."""
+    body: dict[str, Any] = {"report": report, "repository": repository,
+                            "tool_version": report.get("tool_version")}
+    if token:
+        body["token"] = token
+    elif email:
+        body["email"] = email.strip()
+    else:
+        raise ShareError("an email or a token is required")
+    data = json.dumps(body).encode("utf-8")
+    req = urllib.request.Request(
+        share_url() + "/share", data=data, method="POST",
+        headers={"Content-Type": "application/json",
+                 "User-Agent": f"ai-surface/{report.get('tool_version', '?')}"},
+    )
+    try:
+        with urllib.request.urlopen(req, timeout=timeout) as resp:  # noqa: S310 - fixed https host
+            reply = json.loads(resp.read().decode("utf-8"))
+    except urllib.error.HTTPError as exc:
+        try:
+            detail = json.loads(exc.read().decode("utf-8")).get("error", "")
+        except Exception:  # noqa: BLE001
+            detail = ""
+        raise ShareError(f"share service answered {exc.code}: {detail or exc.reason}") from exc
+    except urllib.error.URLError as exc:
+        raise ShareError(f"could not reach the share service: {exc.reason}") from exc
+    if not isinstance(reply, dict) or not reply.get("ok"):
+        raise ShareError(f"unexpected reply from the share service: {reply!r}")
+    return reply
+
+
+def sanitize_report(report: dict[str, Any]) -> dict[str, Any]:
+    """Drop the absolute local path; keep the directory name only."""
+    out = dict(report)
+    root = out.get("scan_root")
+    if isinstance(root, str) and root:
+        out["scan_root"] = Path(root).name or root
+    return out

@@ -4,6 +4,17 @@ All notable changes to `ai-surface` will be documented in this file. The format 
 
 ## [Unreleased]
 
+## [1.2.0] - 2026-12-08
+
+**Share a report with your team.** `ai-surface share` scans, uploads the findings summary and prints a link to the hosted viewer, so a developer can send the result to a security lead instead of pasting a terminal.
+
+### Added
+- **`ai-surface share [path]`.** Runs the scan, then sends the same JSON the `--output json` reporter emits (surfaces, risk flags, file paths, framework mappings) to the share service and prints a link. The report is viewable for 90 days in the same viewer `scan --ui` serves locally. A work email is asked for the first time only; the service answers with a token that is kept in the state directory. `--yes` skips the confirmation, `--email` supplies the address, `--forget` removes the stored email and token. The service endpoint can be overridden with `AI_SURFACE_SHARE_URL`.
+- A one-line hint after a terminal scan, shown once per machine, pointing at `ai-surface share`. It is never repeated.
+
+### Unchanged
+- Scanning stays offline. No source code and no secret values are sent by `share`; the local scan root path is replaced by the directory name. No other command makes a network request, and there is still no telemetry.
+
 ## [1.1.1] - 2026-10-08
 
 **Fix confirmation.** The in-the-loop integrations now close the loop: when a developer resolves a risk that ai-surface flagged, ai-surface confirms it, by name, in the same session.

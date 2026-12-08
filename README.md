@@ -538,3 +538,13 @@ MIT. See [LICENSE](https://github.com/apisec-inc/AI-Surface/blob/main/LICENSE).
 Maintained by [APIsec](https://apisec.ai). Part of the APIsec Labs OSS family.
 
 </div>
+## Share a report with your team
+
+```bash
+ai-surface share .
+```
+
+Scans, then uploads the findings summary and prints a link to the hosted viewer (the same viewer `scan --ui` serves locally). Send the link to a security lead instead of pasting a terminal. A work email is asked for once; `ai-surface share --forget` removes it.
+
+What is sent: the JSON report (surfaces, risk flags, file paths, framework mappings). What is not: source code, secret values, or the local path. The report is kept for 90 days. No other command makes a network request, and there is no telemetry.
+
