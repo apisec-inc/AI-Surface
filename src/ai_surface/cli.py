@@ -777,6 +777,13 @@ def share(
         None, "--email", help="Work email to register with (asked once, then kept)."
     ),
     yes: bool = typer.Option(False, "--yes", "-y", help="Do not ask for confirmation."),
+    private: bool = typer.Option(
+        False, "--private",
+        help=(
+            "Make a private link: each viewer verifies a work email with a one-time "
+            "code before the report opens. Default links open for anyone who has them."
+        ),
+    ),
     forget: bool = typer.Option(
         False, "--forget", help="Remove the stored email and token, then exit."
     ),
@@ -811,10 +818,15 @@ def share(
             raise typer.Exit(code=2)
 
     if not yes:
+        who = (
+            "Viewers must verify a work email with a one-time code before it opens."
+            if private else
+            "Anyone with the link can open it; add --private to require a verified work email."
+        )
         console.print(
             "This sends the findings summary for "
             f"[bold]{root.name}[/bold] to APIsec and returns a link. "
-            "No source code and no secret values are sent; the report is kept for 90 days."
+            f"No source code and no secret values are sent; the report is kept for 90 days. {who}"
         )
         if not typer.confirm("Continue?", default=True):
             raise typer.Exit(code=1)
@@ -823,7 +835,7 @@ def share(
         report = scan_report(root)
     payload = _share.sanitize_report(report_to_dict(report))
     try:
-        reply = _share.upload(payload, email=email, token=token, repository=root.name)
+        reply = _share.upload(payload, email=email, token=token, repository=root.name, private=private)
     except _share.ShareError as exc:
         err_console.print(f"[red]error[/red]: {exc}")
         raise typer.Exit(code=2) from exc
@@ -834,7 +846,8 @@ def share(
             state["email"] = email
         _share.save_state(state)
     n = len(report.findings)
-    console.print(f"[green]shared[/green] {n} finding{'' if n == 1 else 's'}. Link, valid 90 days:")
+    kind = "Private link (viewers verify a work email), valid 90 days:" if private else "Link, valid 90 days:"
+    console.print(f"[green]shared[/green] {n} finding{'' if n == 1 else 's'}. {kind}")
     # Plain print so the link never wraps or gets markup-escaped; it must copy-paste whole.
     print(reply.get("url"))
 

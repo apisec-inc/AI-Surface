@@ -921,3 +921,11 @@ a.topbar-btn { text-decoration: none; }
   .share-banner { grid-template-columns: 1fr; }
   .share-banner-side { padding-left: 0; border-left: 0; padding-top: 12px; border-top: 1px solid var(--line); }
 }
+
+/* ---- private link gate ----------------------------------------------------- */
+.gate { display: grid; place-items: center; padding: 28px 0 40px; min-height: 40vh; }
+.gate-card { width: 100%; max-width: 520px; text-align: center; padding: 26px 26px 18px;
+  border: 1px solid var(--line-2); border-radius: var(--radius-sm); background: var(--surface); }
+.gate-card .eyebrow { justify-content: center; }
+.gate-title { margin: 8px 0 14px; font-size: 20px; line-height: 1.3; font-weight: 650; }
+.gate-form { margin-top: 0; }

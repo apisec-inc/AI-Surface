@@ -82,10 +82,15 @@ class ShareError(RuntimeError):
 
 
 def upload(report: dict[str, Any], *, email: str | None, token: str | None,
-           repository: str | None, timeout: float = 30.0) -> dict[str, Any]:
-    """POST the report to the share service. Returns the service's JSON reply."""
+           repository: str | None, private: bool = False, timeout: float = 30.0) -> dict[str, Any]:
+    """POST the report to the share service. Returns the service's JSON reply.
+
+    ``private`` asks for a link whose viewers must verify a work email with a
+    one-time code before the report is served; the default link opens for
+    anyone who has it.
+    """
     body: dict[str, Any] = {"report": report, "repository": repository,
-                            "tool_version": report.get("tool_version")}
+                            "tool_version": report.get("tool_version"), "private": bool(private)}
     if token:
         body["token"] = token
     elif email:

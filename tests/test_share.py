@@ -88,7 +88,7 @@ def test_cli_share_end_to_end(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -
     (tmp_path / "app.py").write_text("import openai\nclient = openai.OpenAI()\n", encoding="utf-8")
     seen = {}
 
-    def fake_upload(report, *, email, token, repository, timeout=30.0):
+    def fake_upload(report, *, email, token, repository, private=False, timeout=30.0):
         seen["email"] = email
         seen["repository"] = repository
         seen["scan_root"] = report["scan_root"]

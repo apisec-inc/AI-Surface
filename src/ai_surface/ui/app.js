@@ -130,12 +130,93 @@
   function loadHosted() {
     const app = $("#app");
     app.setAttribute("aria-busy", "true");
-    const meta = fetch("./meta.json", { cache: "no-store" }).then((r) => (r.ok ? r.json() : null)).catch(() => null);
-    const report = fetch("./report.json", { cache: "no-store" })
-      .then((r) => { if (!r.ok) throw new Error(`HTTP ${r.status} ${r.statusText}`); return r.json(); });
-    Promise.all([meta, report])
-      .then(([m, data]) => { SHARE = m || {}; REPORT = data; renderApp(); })
+    fetch("./meta.json", { cache: "no-store" }).then((r) => (r.ok ? r.json() : null)).catch(() => null)
+      .then((m) => { SHARE = m || {}; fetchHostedReport(); });
+  }
+
+  // report.json answers 401 {"error":"private"} until the viewer has verified an email.
+  function fetchHostedReport() {
+    fetch("./report.json", { cache: "no-store", credentials: "same-origin" })
+      .then((r) => {
+        if (r.status === 401) { renderGate("email"); return null; }
+        if (!r.ok) throw new Error(`HTTP ${r.status} ${r.statusText}`);
+        return r.json();
+      })
+      .then((data) => { if (data) { REPORT = data; renderApp(); } })
       .catch(() => renderExpired());
+  }
+
+  /* ---- private link gate: email -> code -> cookie ------------------------- */
+  let GATE_EMAIL = "";
+  function renderGate(step, msg, kind) {
+    const app = $("#app");
+    app.removeAttribute("aria-busy");
+    const emailStep = `
+      <form class="scan-form gate-form" id="gate-form" novalidate>
+        <label class="scan-field">
+          <span class="fl">Your work email</span>
+          <input id="gate-email" type="email" name="email" autocomplete="email" required
+                 placeholder="you@company.com" value="${esc(GATE_EMAIL)}" />
+        </label>
+        <div class="scan-actions">
+          <button type="submit" class="btn btn-primary" id="gate-go">${icon("search")}<span>Send me a code</span></button>
+        </div>
+        <p class="scan-status ${kind || ""}" id="gate-status" role="status" aria-live="polite">${msg || ""}</p>
+        <p class="scan-hint">We email a six-digit code to that address. Nothing else is sent, and the sender never sees who opened the report.</p>
+      </form>`;
+    const codeStep = `
+      <form class="scan-form gate-form" id="gate-form" novalidate>
+        <label class="scan-field">
+          <span class="fl">Code sent to ${esc(GATE_EMAIL)}</span>
+          <input id="gate-code" type="text" name="code" inputmode="numeric" pattern="[0-9]{6}" maxlength="6"
+                 autocomplete="one-time-code" placeholder="123456" required />
+        </label>
+        <div class="scan-actions">
+          <button type="submit" class="btn btn-primary" id="gate-go">${icon("search")}<span>Open report</span></button>
+          <button type="button" class="btn btn-ghost" id="gate-back">Use another email</button>
+        </div>
+        <p class="scan-status ${kind || ""}" id="gate-status" role="status" aria-live="polite">${msg || ""}</p>
+        <p class="scan-hint">The code works for ten minutes. Check your spam folder if it has not arrived.</p>
+      </form>`;
+    app.innerHTML = `
+      <div class="shell">
+        ${topbarHTML()}
+        ${shareBannerHTML()}
+        <section class="gate">
+          <div class="gate-card reveal">
+            <span class="eyebrow"><span class="dot"></span>Private report</span>
+            <h2 class="gate-title">The sender asked viewers to verify a work email.</h2>
+            ${step === "code" ? codeStep : emailStep}
+          </div>
+        </section>
+        ${footerHTML(true)}
+      </div>`;
+    wireTopbar();
+    const form = $("#gate-form");
+    const back = $("#gate-back");
+    if (back) back.addEventListener("click", () => renderGate("email"));
+    form.addEventListener("submit", (e) => {
+      e.preventDefault();
+      const go = $("#gate-go"); go.disabled = true; go.classList.add("loading");
+      if (step === "code") {
+        const code = ($("#gate-code").value || "").trim();
+        post("./verify", { email: GATE_EMAIL, code })
+          .then((r) => { if (r.ok) fetchHostedReport(); else renderGate("code", r.error || "Wrong code.", "err"); })
+          .catch(() => renderGate("code", "Could not reach the service. Try again.", "err"));
+      } else {
+        GATE_EMAIL = ($("#gate-email").value || "").trim();
+        if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(GATE_EMAIL)) { renderGate("email", "That does not look like an email address.", "err"); return; }
+        post("./access", { email: GATE_EMAIL })
+          .then((r) => { if (r.ok) renderGate("code"); else renderGate("email", r.error || "Could not send a code.", "err"); })
+          .catch(() => renderGate("email", "Could not reach the service. Try again.", "err"));
+      }
+    });
+  }
+
+  function post(url, body) {
+    return fetch(url, { method: "POST", credentials: "same-origin", cache: "no-store",
+                        headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) })
+      .then((r) => r.json().catch(() => ({ ok: r.ok })));
   }
 
   function renderExpired() {
