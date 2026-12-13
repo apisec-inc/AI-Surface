@@ -256,7 +256,30 @@ code, pre, .mono { font-family: var(--font-mono); }
 .edge { fill: none; stroke: var(--edge); stroke-width: 1.4; transition: stroke var(--med), stroke-width var(--med), opacity var(--med); }
 .node { cursor: pointer; }
 .node .disc { transition: transform var(--med) var(--ease), filter var(--med); transform-box: fill-box; transform-origin: center; }
-.node:hover .disc { transform: scale(1.12); }
+.node-hub:hover .disc { transform: scale(1.14); }
+.node-leaf:hover .disc, .node-leaf.hot .disc { transform: scale(1.9); filter: drop-shadow(0 0 9px currentColor); }
+.node-leaf.hot .ring { stroke-width: 3; }
+.node-leaf.hot .lbl { font-size: 13px; }
+.graph .node-leaf.hot { z-index: 5; }
+
+/* pointer tooltip for leaves */
+.map-tip {
+  position: absolute; left: 0; top: 0; z-index: 6; pointer-events: none;
+  min-width: 180px; max-width: 320px; padding: 10px 12px; border-radius: 10px;
+  background: var(--surface); border: 1px solid var(--line-2);
+  box-shadow: 0 10px 30px -10px rgba(0,0,0,.45);
+  opacity: 0; transition: opacity var(--fast) var(--ease);
+}
+.map-tip.show { opacity: 1; }
+.map-tip .t-name { font-weight: 650; font-size: 13.5px; color: var(--text); word-break: break-word; }
+.map-tip .t-row { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+.map-tip .t-cat, .map-tip .t-sev, .map-tip .t-verdict {
+  font-size: 11px; font-weight: 600; padding: 2px 8px; border-radius: 99px;
+  border: 1px solid color-mix(in srgb, var(--c, var(--line-2)) 55%, transparent);
+  background: color-mix(in srgb, var(--c, var(--surface-2)) 16%, transparent); color: var(--text); }
+.map-tip .t-sev.none, .map-tip .t-verdict { --c: var(--sev-none); }
+.map-tip .t-file { margin-top: 6px; font-family: var(--font-mono); font-size: 11px; color: var(--text-2); word-break: break-all; }
+.map-tip .t-hint { margin-top: 6px; font-size: 10.5px; color: var(--text-3); letter-spacing: .04em; text-transform: uppercase; }
 .node .ring { fill: none; transition: opacity var(--med), stroke-width var(--med); }
 .node .lbl { font-family: var(--font-sans); font-size: 11.5px; fill: var(--text-2); pointer-events: none;
   transition: fill var(--med); }

@@ -861,6 +861,7 @@ python3 -m http.server 8000
 
         const leafEdge = edge(NS, hx, hy, lx2, ly2, 1.2, .5);
         leafEdge.dataset.cat = cat;
+        leafEdge.dataset.id = String(f._id);
         leafEdge.style.stroke = cc;
         edgeLayer.appendChild(leafEdge);
 
@@ -954,9 +955,43 @@ python3 -m http.server 8000
   function wireMapInteraction() {
     const g = $("#map-wrap .graph");
     if (!g) return;
-    g.querySelectorAll(".node-leaf, .node-hub").forEach((node) => {
+    // Hovering a hub lights its whole wedge; hovering a leaf zooms that one node,
+    // lights only its own edge, and shows a tooltip that follows the pointer.
+    const wrap = $("#map-wrap");
+    let tip = wrap.querySelector(".map-tip");
+    if (!tip) { tip = document.createElement("div"); tip.className = "map-tip"; wrap.appendChild(tip); }
+    const moveTip = (e) => {
+      const r = wrap.getBoundingClientRect();
+      const x = e.clientX - r.left, y = e.clientY - r.top;
+      const flip = x > r.width * 0.62;
+      tip.style.left = `${x + (flip ? -14 : 14)}px`;
+      tip.style.top = `${y + 12}px`;
+      tip.style.transform = flip ? "translateX(-100%)" : "none";
+    };
+    g.querySelectorAll(".node-hub").forEach((node) => {
       node.addEventListener("mouseenter", () => focusCategory(g, node.dataset.cat));
       node.addEventListener("mouseleave", () => unfocus(g));
+    });
+    g.querySelectorAll(".node-leaf").forEach((node) => {
+      node.addEventListener("mouseenter", (e) => {
+        const f = FINDINGS[Number(node.dataset.id)];
+        focusLeaf(g, node);
+        if (f) {
+          const sev = f.severity;
+          const where = (f.files && f.files[0]) || f.file || f.path || "";
+          tip.innerHTML = `
+            <div class="t-name">${esc(f.surface || "")}</div>
+            <div class="t-row"><span class="t-cat" style="--c:${catColor(f.category)}">${esc(catMeta(f.category).label)}</span>
+              ${sev ? `<span class="t-sev" style="--c:${sevColor(sev)}">${esc(sev)}</span>` : `<span class="t-sev none">inventoried</span>`}
+              ${f.verdict ? `<span class="t-verdict">${esc(String(f.verdict).replace(/_/g, " "))}</span>` : ""}</div>
+            ${where ? `<div class="t-file">${esc(String(where))}</div>` : ""}
+            <div class="t-hint">click to inspect</div>`;
+          tip.classList.add("show");
+          moveTip(e);
+        }
+      });
+      node.addEventListener("mousemove", moveTip);
+      node.addEventListener("mouseleave", () => { unfocus(g); tip.classList.remove("show"); });
     });
     // Delegated click: robust to tiny SVG targets and re-renders. closest()
     // walks from the clicked shape up to its node group.
@@ -994,9 +1029,20 @@ python3 -m http.server 8000
       if (e.dataset.cat === cat) e.classList.add("related");
     });
   }
+  function focusLeaf(g, node) {
+    const id = node.dataset.id, cat = node.dataset.cat;
+    g.classList.add("dim");
+    node.classList.add("related", "hot");
+    g.querySelectorAll(".node-center, .node-hub").forEach((n) => {
+      if (n.classList.contains("node-center") || n.dataset.cat === cat) n.classList.add("related");
+    });
+    g.querySelectorAll(".edge").forEach((e) => {
+      if (e.dataset.id === id || (!e.dataset.id && e.dataset.cat === cat)) e.classList.add("related");
+    });
+  }
   function unfocus(g) {
     g.classList.remove("dim");
-    g.querySelectorAll(".related").forEach((n) => n.classList.remove("related"));
+    g.querySelectorAll(".related, .hot").forEach((n) => n.classList.remove("related", "hot"));
   }
 
   /* ======================================================================== *
