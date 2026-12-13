@@ -292,9 +292,10 @@ code, pre, .mono { font-family: var(--font-mono); }
 }
 .node-center .lbl { font-size: 13px; font-weight: 700; fill: var(--text); }
 
-.graph.dim .edge { opacity: .1; }
-.graph.dim .edge.related { opacity: .9; stroke: var(--brand-2); stroke-width: 1.8; }
-.graph.dim .node:not(.related) { opacity: .22; }
+/* focus: soften the rest, keep it readable, keep the category colour on the lit edge */
+.graph.dim .edge { opacity: .28; }
+.graph.dim .edge.related { opacity: 1; stroke-width: 2.4; }
+.graph.dim .node:not(.related) { opacity: .5; }
 .graph .node.related .lbl { fill: var(--text); }
 
 .map-empty {
