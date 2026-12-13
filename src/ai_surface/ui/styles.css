@@ -228,7 +228,9 @@ code, pre, .mono { font-family: var(--font-mono); }
 
 /* ---- The Map --------------------------------------------------------------- */
 .map-panel { overflow: hidden; }
-.map-wrap { position: relative; width: 100%; aspect-ratio: 16 / 10; min-height: 480px; }
+/* Taller than wide: the radial layout scales with the shorter side, so a
+   taller panel spreads a large application out instead of crowding it. */
+.map-wrap { position: relative; width: 100%; aspect-ratio: 1.19; min-height: 600px; }
 .map-wrap svg { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
 
 .map-legend {
@@ -264,10 +266,11 @@ code, pre, .mono { font-family: var(--font-mono); }
 
 /* pointer tooltip for leaves */
 .map-tip {
-  position: absolute; left: 0; top: 0; z-index: 6; pointer-events: none;
-  min-width: 180px; max-width: 320px; padding: 10px 12px; border-radius: 10px;
-  background: var(--surface); border: 1px solid var(--line-2);
-  box-shadow: 0 10px 30px -10px rgba(0,0,0,.45);
+  /* docked top-right, under the hint, so it never covers the nodes */
+  position: absolute; right: 16px; top: 52px; z-index: 6; pointer-events: none;
+  width: 280px; max-width: calc(100% - 32px); padding: 12px 14px; border-radius: 10px;
+  background: var(--surface-solid, var(--surface)); border: 1px solid var(--line-2);
+  box-shadow: 0 14px 34px -12px rgba(0,0,0,.45), 0 0 0 1px var(--line);
   opacity: 0; transition: opacity var(--fast) var(--ease);
 }
 .map-tip.show { opacity: 1; }

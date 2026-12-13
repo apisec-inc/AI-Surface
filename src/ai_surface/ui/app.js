@@ -780,8 +780,8 @@ python3 -m http.server 8000
     // radii scale to fit the viewport regardless of count
     const minWH = Math.min(W, H);
     const hubR = minWH * 0.205;
-    const leafBase = minWH * 0.40;   // first ring of leaves
-    const leafMax = minWH * 0.47;    // outer ring (crowded categories band outward)
+    const leafBase = minWH * 0.41;   // first ring of leaves
+    const leafMax = minWH * 0.485;   // outer ring (crowded categories band outward)
     const sector = (Math.PI * 2) / cats.length;  // angular wedge owned by each category
     const startAngle = -Math.PI / 2; // top
 
@@ -961,14 +961,9 @@ python3 -m http.server 8000
     const wrap = $("#map-wrap");
     let tip = wrap.querySelector(".map-tip");
     if (!tip) { tip = document.createElement("div"); tip.className = "map-tip"; wrap.appendChild(tip); }
-    const moveTip = (e) => {
-      const r = wrap.getBoundingClientRect();
-      const x = e.clientX - r.left, y = e.clientY - r.top;
-      const flip = x > r.width * 0.62;
-      tip.style.left = `${x + (flip ? -14 : 14)}px`;
-      tip.style.top = `${y + 12}px`;
-      tip.style.transform = flip ? "translateX(-100%)" : "none";
-    };
+    // The card is docked at the top-right of the map (CSS), so it never sits on
+    // top of other nodes; nothing to position per pointer move.
+    const moveTip = () => {};
     g.querySelectorAll(".node-hub").forEach((node) => {
       node.addEventListener("mouseenter", () => focusCategory(g, node.dataset.cat));
       node.addEventListener("mouseleave", () => unfocus(g));
