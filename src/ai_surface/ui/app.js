@@ -785,8 +785,8 @@ python3 -m http.server 8000
     // radii scale to fit the viewport regardless of count
     const minWH = Math.min(W, H);
     const hubR = minWH * 0.205;
-    const leafBase = minWH * 0.41;   // first ring of leaves
-    const leafMax = minWH * 0.485;   // outer ring (crowded categories band outward)
+    const leafBase = minWH * 0.40;   // first ring of leaves
+    const leafMax = minWH * 0.455;   // outer ring (crowded categories band outward), clear of the legend
     const sector = (Math.PI * 2) / cats.length;  // angular wedge owned by each category
     const startAngle = -Math.PI / 2; // top
 
