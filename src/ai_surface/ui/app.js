@@ -33,14 +33,15 @@
   // One hue per category so an inventory-only map (nothing assessed yet) still
   // reads as a map. Severity colours stay reserved for assessed nodes.
   const CAT_COLOR = {
-    "mcp-server":      "#a78bfa",
-    "agent-framework": "#60a5fa",
-    "vector-store":    "#2dd4bf",
-    "llm-sdk":         "#c084fc",
-    "model-gateway":   "#f472b6",
-    "ai-infra":        "#38bdf8",
-    "env-key":         "#e879f9",
-    "api":             "#4ade80",
+    // warm citrus palette: distinct hues, readable on dark and light
+    "mcp-server":      "#f87171",   // red
+    "agent-framework": "#fb923c",   // orange
+    "vector-store":    "#a3e635",   // lime
+    "llm-sdk":         "#fde047",   // lemon
+    "model-gateway":   "#fb7185",   // grapefruit
+    "ai-infra":        "#fbbf24",   // amber
+    "env-key":         "#fdba74",   // peach
+    "api":             "#34d399",   // mint
   };
   const catColor = (c) => CAT_COLOR[c] || "#64748b";
 
@@ -747,7 +748,11 @@ python3 -m http.server 8000
     // clear previous svg/empty (keep hint + legend)
     wrap.querySelectorAll("svg, .map-empty").forEach((n) => n.remove());
 
-    const W = 1000, H = 688;               // viewBox units (16:11)
+    // viewBox follows the panel's real size, so the layout uses the whole area
+    // (a taller or wider panel spreads nodes out instead of leaving margins).
+    const rect = wrap.getBoundingClientRect();
+    const W = Math.max(600, Math.round(rect.width || 1000));
+    const H = Math.max(500, Math.round(rect.height || 688));
     const cx = W / 2, cy = H / 2;
 
     const byCat = {};
@@ -829,6 +834,7 @@ python3 -m http.server 8000
       const hub = mk(NS, "g");
       hub.setAttribute("class", "node node-hub");
       hub.dataset.cat = cat;
+      hub.dataset.x = String(hx); hub.dataset.y = String(hy); hub.dataset.r = String(hr);
       hub.appendChild(ringEl(NS, hx, hy, hr + 7, cc, 1.6, .6));
       hub.appendChild(disc(NS, hx, hy, hr, `color-mix(in srgb, ${cc} 42%, var(--hub-fill))`, cc, 2.2));
       // category count
@@ -872,15 +878,18 @@ python3 -m http.server 8000
         // inventoried nodes take their category's hue at full strength with a
         // lighter rim; assessed nodes take the severity colour
         const fill = assessed ? sevColor(sev) : cc;
-        const stroke = assessed ? "transparent" : `color-mix(in srgb, ${cc} 45%, white)`;
+        // rim mixes toward the text colour: lighter on dark, darker on light
+        const stroke = assessed ? "transparent" : `color-mix(in srgb, ${cc} 60%, var(--text))`;
 
         const node = mk(NS, "g");
         node.setAttribute("class", "node node-leaf");
         node.dataset.id = String(f._id);
         node.dataset.cat = cat;
+        node.dataset.x = String(lx2); node.dataset.y = String(ly2); node.dataset.r = String(r);
 
-        // generous transparent hit target so small nodes are easy to click
-        node.appendChild(disc(NS, lx2, ly2, Math.max(r + 9, 17), "transparent", "none", 0, "hit"));
+        // hit target kept for the pointer cursor; hover and click are resolved by
+        // nearest node centre in wireMapInteraction, so overlaps cannot steal them
+        node.appendChild(disc(NS, lx2, ly2, Math.max(r + 4, 12), "transparent", "none", 0, "hit"));
 
         if (assessed) {
           // glowing severity ring
@@ -953,55 +962,100 @@ python3 -m http.server 8000
     return s.length > 22 ? s.slice(0, 21) + "…" : s;
   }
 
+  // Hover and click are resolved by the nearest node centre to the pointer, in
+  // SVG units, not by which shape the browser thinks is on top. In a crowded
+  // fan the hit areas overlap and DOM hit-testing picks the wrong node or none;
+  // nearest-centre is deterministic for every node.
   function wireMapInteraction() {
-    const g = $("#map-wrap .graph");
-    if (!g) return;
-    // Hovering a hub lights its whole wedge; hovering a leaf zooms that one node,
-    // lights only its own edge, and shows a tooltip that follows the pointer.
     const wrap = $("#map-wrap");
+    const svg = wrap && wrap.querySelector("svg");
+    const g = svg && svg.querySelector(".graph");
+    if (!g) return;
     let tip = wrap.querySelector(".map-tip");
     if (!tip) { tip = document.createElement("div"); tip.className = "map-tip"; wrap.appendChild(tip); }
-    // The card is docked at the top-right of the map (CSS), so it never sits on
-    // top of other nodes; nothing to position per pointer move.
-    const moveTip = () => {};
-    g.querySelectorAll(".node-hub").forEach((node) => {
-      node.addEventListener("mouseenter", () => focusCategory(g, node.dataset.cat));
-      node.addEventListener("mouseleave", () => unfocus(g));
-    });
-    g.querySelectorAll(".node-leaf").forEach((node) => {
-      node.addEventListener("mouseenter", (e) => {
-        const f = FINDINGS[Number(node.dataset.id)];
-        focusLeaf(g, node);
-        if (f) {
-          const sev = f.severity;
-          const where = (f.files && f.files[0]) || f.file || f.path || "";
-          tip.innerHTML = `
-            <div class="t-name">${esc(f.surface || "")}</div>
-            <div class="t-row"><span class="t-cat" style="--c:${catColor(f.category)}">${esc(catMeta(f.category).label)}</span>
-              ${sev ? `<span class="t-sev" style="--c:${sevColor(sev)}">${esc(sev)}</span>` : `<span class="t-sev none">inventoried</span>`}
-              ${f.verdict ? `<span class="t-verdict">${esc(String(f.verdict).replace(/_/g, " "))}</span>` : ""}</div>
-            ${where ? `<div class="t-file">${esc(String(where))}</div>` : ""}
-            <div class="t-hint">click to inspect</div>`;
-          tip.classList.add("show");
-          moveTip(e);
-        }
-      });
-      node.addEventListener("mousemove", moveTip);
-      node.addEventListener("mouseleave", () => { unfocus(g); tip.classList.remove("show"); });
-    });
-    // Delegated click: robust to tiny SVG targets and re-renders. closest()
-    // walks from the clicked shape up to its node group.
-    g.addEventListener("click", (e) => {
-      const node = e.target.closest(".node-leaf, .node-hub");
-      if (!node) return;
-      if (node.classList.contains("node-leaf")) {
-        openDrawer(Number(node.dataset.id));
-      } else { // hub -> jump to that category in the Findings tab
-        state.cat = node.dataset.cat;
+
+    const nodes = Array.from(g.querySelectorAll(".node-leaf, .node-hub")).map((el) => ({
+      el, x: Number(el.dataset.x), y: Number(el.dataset.y), r: Number(el.dataset.r) || 10,
+      leaf: el.classList.contains("node-leaf"),
+    }));
+    let hot = null;
+
+    const toSvg = (e) => {
+      const m = svg.getScreenCTM();
+      if (!m) return null;
+      const pt = svg.createSVGPoint(); pt.x = e.clientX; pt.y = e.clientY;
+      return pt.matrixTransform(m.inverse());
+    };
+    const nearest = (p) => {
+      let best = null, bestD = Infinity;
+      for (const n of nodes) {
+        const d = Math.hypot(n.x - p.x, n.y - p.y);
+        if (d <= Math.max(n.r + 14, 22) && d < bestD) { bestD = d; best = n; }
+      }
+      return best;
+    };
+    const showLeafTip = (el) => {
+      const f = FINDINGS[Number(el.dataset.id)];
+      if (!f) return;
+      const sev = f.severity;
+      const where = (f.files && f.files[0]) || f.file || f.path || "";
+      tip.innerHTML = `
+        <div class="t-name">${esc(f.surface || "")}</div>
+        <div class="t-row"><span class="t-cat" style="--c:${catColor(f.category)}">${esc(catMeta(f.category).label)}</span>
+          ${sev ? `<span class="t-sev" style="--c:${sevColor(sev)}">${esc(sev)}</span>` : `<span class="t-sev none">inventoried</span>`}
+          ${f.verdict ? `<span class="t-verdict">${esc(String(f.verdict).replace(/_/g, " "))}</span>` : ""}</div>
+        ${where ? `<div class="t-file">${esc(String(where))}</div>` : ""}
+        <div class="t-hint">click to inspect</div>`;
+      tip.classList.add("show");
+    };
+    const showHubTip = (el) => {
+      const cat = el.dataset.cat;
+      const items = FINDINGS.filter((f) => f.category === cat);
+      const assessed = items.filter((f) => f.severity).length;
+      tip.innerHTML = `
+        <div class="t-name">${esc(catMeta(cat).label)}</div>
+        <div class="t-row"><span class="t-cat" style="--c:${catColor(cat)}">${items.length} surface${items.length === 1 ? "" : "s"}</span>
+          <span class="t-sev none">${assessed} assessed, ${items.length - assessed} inventoried</span></div>
+        <div class="t-file">${esc(catMeta(cat).desc)}</div>
+        <div class="t-hint">click to list them</div>`;
+      tip.classList.add("show");
+    };
+    const setHot = (n) => {
+      if (n === hot) return;
+      unfocus(g);
+      tip.classList.remove("show");
+      hot = n;
+      svg.style.cursor = n ? "pointer" : "default";
+      if (!n) return;
+      if (n.leaf) { focusLeaf(g, n.el); showLeafTip(n.el); }
+      else { focusCategory(g, n.el.dataset.cat); showHubTip(n.el); }
+    };
+    const activate = (el) => {
+      if (el.classList.contains("node-leaf")) {
+        openDrawer(Number(el.dataset.id));
+      } else { // hub -> that category in the Findings tab
+        state.cat = el.dataset.cat;
         setTab("findings");
         const exp = $("#tab-panels"); if (exp) exp.scrollIntoView({ behavior: "smooth", block: "start" });
       }
+    };
+
+    svg.addEventListener("mousemove", (e) => { const p = toSvg(e); if (p) setHot(nearest(p)); });
+    svg.addEventListener("mouseleave", () => setHot(null));
+    svg.addEventListener("click", (e) => {
+      const p = toSvg(e);
+      const n = p ? nearest(p) : null;
+      const el = n ? n.el : e.target.closest(".node-leaf, .node-hub");
+      if (el) activate(el);
     });
+    // Touch: a tap activates the nearest node directly.
+    svg.addEventListener("touchend", (e) => {
+      const t = e.changedTouches && e.changedTouches[0];
+      if (!t) return;
+      const p = toSvg(t);
+      const n = p ? nearest(p) : null;
+      if (n) { e.preventDefault(); activate(n.el); }
+    }, { passive: false });
   }
 
   // Hero category bubbles -> open that category in the Findings tab.

@@ -126,7 +126,7 @@ code, pre, .mono { font-family: var(--font-mono); }
 @keyframes spin { to { transform: rotate(360deg); } }
 
 /* ---- Layout shell ---------------------------------------------------------- */
-.shell { max-width: 1240px; margin: 0 auto; padding: 0 24px 96px; }
+.shell { max-width: 1600px; margin: 0 auto; padding: 0 24px 96px; }
 
 /* ---- Top bar --------------------------------------------------------------- */
 .topbar {
