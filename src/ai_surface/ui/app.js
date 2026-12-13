@@ -30,6 +30,19 @@
     "vector-store":    { label: "Vector / RAG",    desc: "Vector stores and retrieval pipelines",  icon: "vector" },
   };
   const CAT_ORDER = ["mcp-server", "agent-framework", "vector-store", "llm-sdk", "model-gateway", "ai-infra", "env-key", "api"];
+  // One hue per category so an inventory-only map (nothing assessed yet) still
+  // reads as a map. Severity colours stay reserved for assessed nodes.
+  const CAT_COLOR = {
+    "mcp-server":      "#8b5cf6",
+    "agent-framework": "#3b82f6",
+    "vector-store":    "#14b8a6",
+    "llm-sdk":         "#a855f7",
+    "model-gateway":   "#ec4899",
+    "ai-infra":        "#0ea5e9",
+    "env-key":         "#d946ef",
+    "api":             "#22c55e",
+  };
+  const catColor = (c) => CAT_COLOR[c] || "#64748b";
 
   // OWASP LLM Top 10 (2025) · for badge tooltips.
   const OWASP = {
@@ -239,9 +252,11 @@
     wireTopbar();
   }
 
-  function fmtDate(epoch) {
+  // Epoch seconds from meta.json. (A later fmtDate(iso) exists for report strings;
+  // a second declaration with the same name would win, so this one has its own name.)
+  function fmtEpoch(epoch) {
     if (!epoch) return "";
-    try { return new Date(epoch * 1000).toLocaleDateString(undefined, { year: "numeric", month: "short", day: "numeric" }); }
+    try { return new Date(Number(epoch) * 1000).toLocaleDateString(undefined, { year: "numeric", month: "short", day: "numeric" }); }
     catch (_) { return ""; }
   }
 
@@ -249,8 +264,8 @@
     const s = SHARE || {};
     const repo = s.repository || (REPORT && REPORT.scan_root) || "a repository";
     const by = s.shared_by_domain ? `someone at <b>${esc(s.shared_by_domain)}</b>` : "a colleague";
-    const when = fmtDate(s.created);
-    const until = fmtDate(s.expires);
+    const when = fmtEpoch(s.created);
+    const until = fmtEpoch(s.expires);
     const ver = s.tool_version || (REPORT && REPORT.tool_version) || "";
     return `
       <section class="share-banner" role="note">
@@ -581,9 +596,13 @@ python3 -m http.server 8000
   function mapLegendHTML() {
     const items = SEV_ORDER.map((s) =>
       `<span class="lg"><span class="sw" style="background:var(--sev-${s})"></span>${s}</span>`).join("");
+    const present = CAT_ORDER.filter((c) => FINDINGS.some((f) => f.category === c));
+    const catItems = present.map((c) =>
+      `<span class="lg"><span class="sw" style="background:${catColor(c)}"></span>${esc(catMeta(c).label)}</span>`).join("");
     return `<div class="map-legend">
+      ${catItems}
+      <span class="lg" style="opacity:.55">|</span>
       ${items}
-      <span class="lg"><span class="sw" style="background:var(--sev-none)"></span>inventoried</span>
       <span class="lg" style="color:var(--brand)"><span class="sw ring"></span>assessed (risk ring)</span>
     </div>`;
   }
@@ -798,8 +817,10 @@ python3 -m http.server 8000
       const m = catMeta(cat);
 
       // edge center -> hub (tagged so hover can light up only this wedge)
+      const cc = catColor(cat);
       const hubEdge = edge(NS, cx, cy, hx, hy, 1.7, .7);
       hubEdge.dataset.cat = cat;
+      hubEdge.style.stroke = cc;
       edgeLayer.appendChild(hubEdge);
 
       // hub size by child count
@@ -808,8 +829,8 @@ python3 -m http.server 8000
       const hub = mk(NS, "g");
       hub.setAttribute("class", "node node-hub");
       hub.dataset.cat = cat;
-      hub.appendChild(ringEl(NS, hx, hy, hr + 6, "var(--brand-2)", 1.2, .35));
-      hub.appendChild(disc(NS, hx, hy, hr, "var(--hub-fill)", "var(--line-2)", 1.4));
+      hub.appendChild(ringEl(NS, hx, hy, hr + 6, cc, 1.4, .45));
+      hub.appendChild(disc(NS, hx, hy, hr, `color-mix(in srgb, ${cc} 18%, var(--hub-fill))`, cc, 1.6));
       // category count
       const ct = text(NS, hx, hy + 4, String(leaves.length), "count");
       ct.setAttribute("text-anchor", "middle"); ct.setAttribute("fill", "var(--text)");
@@ -840,14 +861,16 @@ python3 -m http.server 8000
 
         const leafEdge = edge(NS, hx, hy, lx2, ly2, 1.2, .5);
         leafEdge.dataset.cat = cat;
+        leafEdge.style.stroke = cc;
         edgeLayer.appendChild(leafEdge);
 
         const sev = f.severity;
         const assessed = !!sev;
         // size: base + severity bump
         const r = assessed ? 9 + (SEV_RANK[sev] || 0) * 1.7 : 7.5;
-        const fill = assessed ? sevColor(sev) : "var(--node-fill)";
-        const stroke = assessed ? "transparent" : "var(--line-2)";
+        // inventoried nodes take their category's hue; assessed nodes take severity
+        const fill = assessed ? sevColor(sev) : `color-mix(in srgb, ${cc} 55%, var(--node-fill))`;
+        const stroke = assessed ? "transparent" : cc;
 
         const node = mk(NS, "g");
         node.setAttribute("class", "node node-leaf");
