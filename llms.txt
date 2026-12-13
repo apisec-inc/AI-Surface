@@ -1,0 +1,60 @@
+# ai-surface
+
+> ai-surface maps the AI attack surface in a codebase from source: LLM calls, agents and their tools, MCP servers and clients, RAG and vector stores, model gateways, self-hosted runtimes, provider keys, and the HTTP endpoints that expose them. It flags high-risk actions that have no human approval gate, states the evidence behind every flag, and confirms when a fix clears it. It runs locally and offline, executes no code, and sends nothing unless the user runs `ai-surface share`.
+
+This file is written for AI coding agents. If a user pastes "Install ai-surface by reading this file", follow the Install section for the agent you are running in, confirm each command with the user before running it, then run `ai-surface doctor` and report the result.
+
+## Install
+
+Pick one. All of them put the `ai-surface` command on PATH.
+
+- Isolated install (recommended): `pipx install "apisec-ai-surface[mcp]"` or `uv tool install "apisec-ai-surface[mcp]"`
+- No install, run once: `uvx --from "apisec-ai-surface[mcp]" ai-surface scan .`
+- Plain pip: `pip install "apisec-ai-surface[mcp]"`
+
+The `[mcp]` extra is needed only for the MCP server and requires Python 3.10 or newer. Everything else runs on Python 3.9 or newer.
+
+Then, inside the repository you work in, wire the editor integration for your agent:
+
+- Claude Code: `ai-surface init --agent claude-code` writes a post-edit hook to `.claude/settings.json` and the MCP server to `.mcp.json`. The hook reports AI surface an edit just introduced and stays silent otherwise.
+- Cursor: `ai-surface init --agent cursor` writes the MCP server to `.cursor/mcp.json`.
+- VS Code and GitHub Copilot: `ai-surface init --agent vscode` writes the MCP server to `.vscode/mcp.json`.
+- OpenCode: `ai-surface init --agent opencode` writes the MCP server to `opencode.json`.
+- Codex and Windsurf: `ai-surface init --agent codex` or `--agent windsurf` prints the lines to add to the agent's own config file, because those agents keep MCP configuration in the home directory.
+
+The agent skill (instructions for when and how to use the tool) installs with the skills CLI into any supported agent: `npx skills add apisec-inc/AI-Surface`. The same file ships inside the package at `ai_surface/data/skill/SKILL.md`.
+
+Verify: `ai-surface doctor`. It checks the binary, the Python version, the MCP extra, and which agent configs in the current repository reference ai-surface.
+
+## Use
+
+- `ai-surface scan .` prints the inventory, verdicts, and a scorecard. `--output json|markdown|cyclonedx|sarif` for machines.
+- `ai-surface scan . --fail-on high` exits non-zero on a new high or critical finding; `ai-surface init` writes a GitHub Actions workflow that does this on every pull request with a sticky comment.
+- `ai-surface compare before.json after.json` prints what changed between two scans.
+- MCP tools: `scan_ai_surface(path)` for an inventory, `check_new_ai_surface(path)` for the delta since the last call, including risks a fix has cleared.
+- `ai-surface share .` uploads the findings summary (never source) and prints a link that works for 90 days, after asking for a work email once.
+
+## What a finding means
+
+- Confirmed risk: a fact of the code as written, such as a tool that moves money with no approval step between the model's decision and the action.
+- Likely risk: inferred from names or patterns; wants a human look.
+- A name can raise a flag but never clear one. When the scanner cannot see an approval gate it reports the gate as undetermined rather than assuming it exists.
+- Static findings are not proof of runtime exploitability. Runtime confirmation needs a running application and a test harness.
+
+## Scope
+
+Coverage of frameworks and languages is listed in the detector and language documents below. Anything outside those lists is not scanned, and a clean result there means "not checked", not "safe".
+
+## Documentation
+
+- Repository and README: https://github.com/apisec-inc/AI-Surface
+- Detectors: https://github.com/apisec-inc/AI-Surface/blob/main/docs/DETECTORS.md
+- Language support: https://github.com/apisec-inc/AI-Surface/blob/main/docs/LANGUAGE_SUPPORT.md
+- Editor and agent integrations: https://github.com/apisec-inc/AI-Surface/blob/main/docs/INTEGRATIONS.md
+- CI integration: https://github.com/apisec-inc/AI-Surface/blob/main/docs/CI_INTEGRATION.md
+- Compliance mappings: https://github.com/apisec-inc/AI-Surface/blob/main/docs/COMPLIANCE.md
+- Privacy: https://github.com/apisec-inc/AI-Surface/blob/main/docs/PRIVACY.md
+- Report schema: https://github.com/apisec-inc/AI-Surface/blob/main/docs/SCHEMA_v1.md
+- Changelog: https://github.com/apisec-inc/AI-Surface/blob/main/CHANGELOG.md
+- Package: https://pypi.org/project/apisec-ai-surface/
+- Maintainer: APIsec Labs, https://labs.apisec.ai/tools/ai-surface

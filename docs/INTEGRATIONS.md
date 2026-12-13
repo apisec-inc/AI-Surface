@@ -132,13 +132,26 @@ Inside: `claude-code-hook/<repo-key>.json` and `mcp/<repo-key>.json`. Deleting a
 
 ## Other clients: Cursor, Windsurf, Cline
 
-Register the server as a stdio command. For Cursor, `.cursor/mcp.json`:
+One command writes the MCP server into the agent's project config, merging with anything already there:
+
+```bash
+ai-surface init --agent cursor     # .cursor/mcp.json
+ai-surface init --agent vscode     # .vscode/mcp.json (GitHub Copilot)
+ai-surface init --agent opencode   # opencode.json
+ai-surface init --agent codex      # prints the lines for ~/.codex/config.toml
+ai-surface init --agent windsurf   # prints the lines for ~/.codeium/windsurf/mcp_config.json
+ai-surface doctor                  # confirms what is wired
+```
+
+Any other MCP client takes the same stdio shape, for example in Cursor's `.cursor/mcp.json`:
 
 ```json
 { "mcpServers": { "ai-surface": { "command": "ai-surface", "args": ["mcp"] } } }
 ```
 
-Windsurf and Cline use the same shape in their own MCP config files. Once registered, ask the assistant to "check the AI attack surface I just added" or "scan this repo's AI attack surface"; the tool descriptions steer it to the right call. Automatic post-edit checks are a Claude Code hook feature today; for other editors, the git pre-commit hook gives the same guarantee at commit time.
+Once registered, ask the assistant to "check the AI attack surface I just added" or "scan this repo's AI attack surface"; the tool descriptions steer it to the right call. The agent skill adds the judgement of when to call it without being asked: `npx skills add apisec-inc/AI-Surface --agent <name>` installs `skills/ai-surface/SKILL.md` into the agent's skills folder. Automatic post-edit checks are a Claude Code hook feature today; for other editors, the skill plus the git pre-commit hook give the same guarantee at edit time and at commit time.
+
+Agents can also install everything themselves from the repository's `llms.txt`: paste "Install ai-surface by reading https://github.com/apisec-inc/AI-Surface/blob/main/llms.txt" into the agent.
 
 ## Troubleshooting
 

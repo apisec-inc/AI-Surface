@@ -64,6 +64,12 @@ Source = "https://github.com/apisec-inc/AI-Surface"
 [tool.hatch.build.targets.wheel]
 packages = ["src/ai_surface"]
 
+# The agent skill lives at skills/ai-surface so `npx skills add` and skills.sh
+# find it; the same file ships in the wheel so `ai-surface init --agent` can
+# install it without a network fetch.
+[tool.hatch.build.targets.wheel.force-include]
+"skills/ai-surface/SKILL.md" = "ai_surface/data/skill/SKILL.md"
+
 [tool.ruff]
 line-length = 110
 target-version = "py39"

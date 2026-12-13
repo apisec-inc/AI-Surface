@@ -2,11 +2,11 @@
 
 # ai-surface
 
-**Find the AI attack surface your code is about to ship. Locally, offline, before the PR merges.**
+**`npm audit` for your AI agents and MCP servers. It runs inside Claude Code, Cursor and CI, tells you when an agent can move money or delete data with no human in the loop, and confirms when you fix it.**
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
 [![Python 3.9+](https://img.shields.io/badge/python-3.9%2B-blue.svg)](https://www.python.org/downloads/)
-[![Version](https://img.shields.io/badge/version-1.1.0-blue.svg)](https://github.com/apisec-inc/AI-Surface/blob/main/CHANGELOG.md)
+[![Version](https://img.shields.io/badge/version-1.2.0-blue.svg)](https://github.com/apisec-inc/AI-Surface/blob/main/CHANGELOG.md)
 [![Tests](https://img.shields.io/badge/tests-passing-brightgreen.svg)](https://github.com/apisec-inc/AI-Surface/tree/main/tests)
 [![Runs offline](https://img.shields.io/badge/no_telemetry-runs_offline-brightgreen.svg)](https://github.com/apisec-inc/AI-Surface/blob/main/docs/PRIVACY.md)
 
@@ -25,6 +25,14 @@ Try it without installing:
 ```bash
 uvx --from apisec-ai-surface ai-surface scan .
 ```
+
+Or let your coding agent install it. Paste this into Claude Code, Cursor, Codex or OpenCode:
+
+```text
+Install ai-surface by reading https://github.com/apisec-inc/AI-Surface/blob/main/llms.txt
+```
+
+The agent installs the CLI, wires its own MCP server (and the post-edit hook in Claude Code) with `ai-surface init --agent <name>`, and verifies with `ai-surface doctor`. The agent skill that tells it when to run a check installs with `npx skills add apisec-inc/AI-Surface`. Three prompts to try afterwards: "what AI does this repo contain", "does the refund tool have a human approval step", "what AI surface did my last change add".
 
 If ai-surface is useful to you, [star the repo](https://github.com/apisec-inc/AI-Surface) so more engineers find it.
 

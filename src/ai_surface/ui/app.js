@@ -115,10 +115,77 @@
    * so visitors land on the populated map, not a form they cannot act on.
    * ======================================================================== */
   initTheme();
-  if (/(\?|&)demo\b/.test(location.search) || location.hash === "#demo") {
+  // Hosted share link (share.ai-surface.apisec.ai/r/<id>/): land on the report
+  // itself with a banner saying what it is. No scan form, no demo button.
+  const HOSTED = /^\/r\/[A-Za-z0-9_-]+\/?$/.test(location.pathname);
+  let SHARE = null;            // meta.json of a hosted report
+  if (HOSTED) {
+    loadHosted();
+  } else if (/(\?|&)demo\b/.test(location.search) || location.hash === "#demo") {
     loadDemo();
   } else {
     renderWelcome();
+  }
+
+  function loadHosted() {
+    const app = $("#app");
+    app.setAttribute("aria-busy", "true");
+    const meta = fetch("./meta.json", { cache: "no-store" }).then((r) => (r.ok ? r.json() : null)).catch(() => null);
+    const report = fetch("./report.json", { cache: "no-store" })
+      .then((r) => { if (!r.ok) throw new Error(`HTTP ${r.status} ${r.statusText}`); return r.json(); });
+    Promise.all([meta, report])
+      .then(([m, data]) => { SHARE = m || {}; REPORT = data; renderApp(); })
+      .catch(() => renderExpired());
+  }
+
+  function renderExpired() {
+    const app = $("#app");
+    app.removeAttribute("aria-busy");
+    app.innerHTML = `
+      <div class="shell">
+        ${topbarHTML()}
+        <section class="welcome">
+          <div class="welcome-inner reveal">
+            <span class="eyebrow"><span class="dot"></span>Shared report</span>
+            <h1 class="welcome-title">This report link has expired or does not exist.</h1>
+            <p class="welcome-lede">Shared reports are kept for 90 days. Ask the sender to run
+               <code>ai-surface share</code> again, or scan your own repository:
+               <code>uvx --from apisec-ai-surface ai-surface scan . --ui</code></p>
+          </div>
+        </section>
+        ${footerHTML(true)}
+      </div>`;
+    wireTopbar();
+  }
+
+  function fmtDate(epoch) {
+    if (!epoch) return "";
+    try { return new Date(epoch * 1000).toLocaleDateString(undefined, { year: "numeric", month: "short", day: "numeric" }); }
+    catch (_) { return ""; }
+  }
+
+  function shareBannerHTML() {
+    const s = SHARE || {};
+    const repo = s.repository || (REPORT && REPORT.scan_root) || "a repository";
+    const by = s.shared_by_domain ? `someone at <b>${esc(s.shared_by_domain)}</b>` : "a colleague";
+    const when = fmtDate(s.created);
+    const until = fmtDate(s.expires);
+    const ver = s.tool_version || (REPORT && REPORT.tool_version) || "";
+    return `
+      <section class="share-banner" role="note">
+        <div class="share-banner-main">
+          <span class="eyebrow"><span class="dot"></span>Shared AI surface report</span>
+          <h1 class="share-title">${esc(repo)}</h1>
+          <p class="share-lede">A static map of the AI attack surface in this codebase: LLM calls, agents and their tools,
+             MCP servers, keys, and the endpoints that expose them. Shared by ${by}${when ? ` on ${esc(when)}` : ""}${ver ? `, scanned with ai-surface v${esc(ver)}` : ""}.
+             ${until ? `This link expires on ${esc(until)}.` : ""} Findings are static evidence, not proof of runtime exploitability.</p>
+        </div>
+        <div class="share-banner-side">
+          <div class="share-cta-label">Scan your own repository, offline, in one command</div>
+          <code class="share-cmd">uvx --from apisec-ai-surface ai-surface scan . --ui</code>
+          <a class="share-link" href="https://github.com/apisec-inc/AI-Surface" rel="noopener" target="_blank">github.com/apisec-inc/AI-Surface</a>
+        </div>
+      </section>`;
   }
 
   /* ---- theme -------------------------------------------------------------- */
@@ -304,6 +371,7 @@ python3 -m http.server 8000
     app.innerHTML = `
       <div class="shell">
         ${topbarHTML(true)}
+        ${HOSTED ? shareBannerHTML() : ""}
         ${heroHTML()}
         ${tabsHTML()}
         <div class="tab-panels" id="tab-panels"></div>
@@ -337,8 +405,9 @@ python3 -m http.server 8000
         <span class="topbar-spacer"></span>
         ${root ? `<span class="chip-mono">${esc(root)}</span>` : ""}
         ${ver ? `<span class="chip-mono">v${esc(ver)}</span>` : ""}
-        ${loaded ? `<a class="topbar-btn" href="./ai-bom.json" download="ai-bom.json" title="Download the CycloneDX AI-BOM">${icon("download")}<span>AI-BOM</span></a>` : ""}
-        ${loaded ? `<button class="topbar-btn" id="new-scan" title="Scan another target">${icon("search")}<span>New scan</span></button>` : ""}
+        ${loaded && !HOSTED ? `<a class="topbar-btn" href="./ai-bom.json" download="ai-bom.json" title="Download the CycloneDX AI-BOM">${icon("download")}<span>AI-BOM</span></a>` : ""}
+        ${loaded && !HOSTED ? `<button class="topbar-btn" id="new-scan" title="Scan another target">${icon("search")}<span>New scan</span></button>` : ""}
+        ${loaded && HOSTED ? `<a class="topbar-btn" href="./report.json" download="ai-surface-report.json" title="Download the report JSON">${icon("download")}<span>JSON</span></a>` : ""}
         <button class="theme-toggle" id="theme-toggle" aria-label="Toggle color theme" title="Toggle theme">
           <span class="ic-sun">${icon("sun")}</span><span class="ic-moon">${icon("moon")}</span>
         </button>

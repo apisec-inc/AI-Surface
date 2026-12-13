@@ -11,6 +11,14 @@ All notable changes to `ai-surface` will be documented in this file. The format 
 ### Added
 - **`ai-surface share [path]`.** Runs the scan, then sends the same JSON the `--output json` reporter emits (surfaces, risk flags, file paths, framework mappings) to the share service and prints a link. The report is viewable for 90 days in the same viewer `scan --ui` serves locally. A work email is asked for the first time only; the service answers with a token that is kept in the state directory. `--yes` skips the confirmation, `--email` supplies the address, `--forget` removes the stored email and token. The service endpoint can be overridden with `AI_SURFACE_SHARE_URL`.
 - A one-line hint after a terminal scan, shown once per machine, pointing at `ai-surface share`. It is never repeated.
+- **Hosted report page.** A share link opens on the report itself, with a banner naming the repository, the sharer's email domain, the scan date, the tool version and the expiry date, plus a one-line command to scan your own repository. The page offers the report JSON for download and has no scan form.
+- **Agent skill.** `skills/ai-surface/SKILL.md` tells an AI coding agent when to run ai-surface (after an edit that adds an agent, a tool, an MCP server or an LLM call; offer by default, silent otherwise), how to run it, how to read a verdict, and the rules it keeps (a name can raise a flag and never clear one; static findings are not runtime proof). Installs into any supported agent with `npx skills add apisec-inc/AI-Surface`, and ships inside the package at `ai_surface/data/skill/SKILL.md`.
+- **`llms.txt`.** An agent-readable install and usage page at the repository root, so "Install ai-surface by reading this file" works as a one-line instruction to any coding agent.
+- **`ai-surface init --agent <name>`** for `claude-code`, `cursor`, `vscode` (GitHub Copilot), `opencode`, `codex` and `windsurf`. Claude Code gets the hook and the MCP server as before; Cursor, VS Code and OpenCode get the MCP server written into their project config file, merged with existing entries; Codex and Windsurf, which keep MCP configuration in the home directory, get the exact lines to add. `--claude-code` remains as an alias.
+- **`ai-surface doctor`.** Checks the binary on PATH, the Python version, the MCP extra, and which agent configurations and skill folders in the current repository reference ai-surface.
+
+### Changed
+- `ai-surface share` prints the link on its own line so it copies whole in any terminal width.
 
 ### Unchanged
 - Scanning stays offline. No source code and no secret values are sent by `share`; the local scan root path is replaced by the directory name. No other command makes a network request, and there is still no telemetry.
