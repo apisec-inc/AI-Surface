@@ -33,14 +33,14 @@
   // One hue per category so an inventory-only map (nothing assessed yet) still
   // reads as a map. Severity colours stay reserved for assessed nodes.
   const CAT_COLOR = {
-    "mcp-server":      "#8b5cf6",
-    "agent-framework": "#3b82f6",
-    "vector-store":    "#14b8a6",
-    "llm-sdk":         "#a855f7",
-    "model-gateway":   "#ec4899",
-    "ai-infra":        "#0ea5e9",
-    "env-key":         "#d946ef",
-    "api":             "#22c55e",
+    "mcp-server":      "#a78bfa",
+    "agent-framework": "#60a5fa",
+    "vector-store":    "#2dd4bf",
+    "llm-sdk":         "#c084fc",
+    "model-gateway":   "#f472b6",
+    "ai-infra":        "#38bdf8",
+    "env-key":         "#e879f9",
+    "api":             "#4ade80",
   };
   const catColor = (c) => CAT_COLOR[c] || "#64748b";
 
@@ -818,7 +818,7 @@ python3 -m http.server 8000
 
       // edge center -> hub (tagged so hover can light up only this wedge)
       const cc = catColor(cat);
-      const hubEdge = edge(NS, cx, cy, hx, hy, 1.7, .7);
+      const hubEdge = edge(NS, cx, cy, hx, hy, 2.2, .9);
       hubEdge.dataset.cat = cat;
       hubEdge.style.stroke = cc;
       edgeLayer.appendChild(hubEdge);
@@ -829,8 +829,8 @@ python3 -m http.server 8000
       const hub = mk(NS, "g");
       hub.setAttribute("class", "node node-hub");
       hub.dataset.cat = cat;
-      hub.appendChild(ringEl(NS, hx, hy, hr + 6, cc, 1.4, .45));
-      hub.appendChild(disc(NS, hx, hy, hr, `color-mix(in srgb, ${cc} 18%, var(--hub-fill))`, cc, 1.6));
+      hub.appendChild(ringEl(NS, hx, hy, hr + 7, cc, 1.6, .6));
+      hub.appendChild(disc(NS, hx, hy, hr, `color-mix(in srgb, ${cc} 42%, var(--hub-fill))`, cc, 2.2));
       // category count
       const ct = text(NS, hx, hy + 4, String(leaves.length), "count");
       ct.setAttribute("text-anchor", "middle"); ct.setAttribute("fill", "var(--text)");
@@ -859,7 +859,7 @@ python3 -m http.server 8000
         const lx2 = cx + Math.cos(la) * lr;
         const ly2 = cy + Math.sin(la) * lr;
 
-        const leafEdge = edge(NS, hx, hy, lx2, ly2, 1.2, .5);
+        const leafEdge = edge(NS, hx, hy, lx2, ly2, 1.5, .75);
         leafEdge.dataset.cat = cat;
         leafEdge.dataset.id = String(f._id);
         leafEdge.style.stroke = cc;
@@ -868,10 +868,11 @@ python3 -m http.server 8000
         const sev = f.severity;
         const assessed = !!sev;
         // size: base + severity bump
-        const r = assessed ? 9 + (SEV_RANK[sev] || 0) * 1.7 : 7.5;
-        // inventoried nodes take their category's hue; assessed nodes take severity
-        const fill = assessed ? sevColor(sev) : `color-mix(in srgb, ${cc} 55%, var(--node-fill))`;
-        const stroke = assessed ? "transparent" : cc;
+        const r = assessed ? 9 + (SEV_RANK[sev] || 0) * 1.7 : 8.5;
+        // inventoried nodes take their category's hue at full strength with a
+        // lighter rim; assessed nodes take the severity colour
+        const fill = assessed ? sevColor(sev) : cc;
+        const stroke = assessed ? "transparent" : `color-mix(in srgb, ${cc} 45%, white)`;
 
         const node = mk(NS, "g");
         node.setAttribute("class", "node node-leaf");
