@@ -18,6 +18,7 @@ import contextlib
 import json
 import os
 import re
+import socket
 import urllib.error
 import urllib.request
 from pathlib import Path
@@ -26,11 +27,21 @@ from typing import Any
 from .integrations.core import state_dir
 
 DEFAULT_SHARE_URL = "https://share.ai-surface.apisec.ai"
+# The service's direct address. Used only when the default hostname does not
+# resolve (for example before its DNS is in place), never when the user set
+# AI_SURFACE_SHARE_URL themselves.
+FALLBACK_SHARE_URL = "https://3rtisuymy5zszekp2mfi3jmqs40rznlg.lambda-url.us-east-1.on.aws"
 _EMAIL_RE = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
 
 
 def share_url() -> str:
     return os.environ.get("AI_SURFACE_SHARE_URL", DEFAULT_SHARE_URL).rstrip("/")
+
+
+def _is_name_resolution_error(exc: urllib.error.URLError) -> bool:
+    reason = getattr(exc, "reason", None)
+    return isinstance(reason, socket.gaierror) or "nodename nor servname" in str(reason) \
+        or "Name or service not known" in str(reason) or "getaddrinfo" in str(reason)
 
 
 def state_path() -> Path:
@@ -98,25 +109,35 @@ def upload(report: dict[str, Any], *, email: str | None, token: str | None,
     else:
         raise ShareError("an email or a token is required")
     data = json.dumps(body).encode("utf-8")
-    req = urllib.request.Request(
-        share_url() + "/share", data=data, method="POST",
-        headers={"Content-Type": "application/json",
-                 "User-Agent": f"ai-surface/{report.get('tool_version', '?')}"},
-    )
+    headers = {"Content-Type": "application/json",
+               "User-Agent": f"ai-surface/{report.get('tool_version', '?')}"}
+    base = share_url()
     try:
-        with urllib.request.urlopen(req, timeout=timeout) as resp:  # noqa: S310 - fixed https host
-            reply = json.loads(resp.read().decode("utf-8"))
+        reply = _post(base + "/share", data, headers, timeout)
+    except urllib.error.URLError as exc:
+        if base != DEFAULT_SHARE_URL or not _is_name_resolution_error(exc):
+            raise ShareError(f"could not reach the share service: {exc.reason}") from exc
+        try:
+            reply = _post(FALLBACK_SHARE_URL + "/share", data, headers, timeout)
+        except urllib.error.URLError as exc2:
+            raise ShareError(f"could not reach the share service: {exc2.reason}") from exc2
+    if not isinstance(reply, dict) or not reply.get("ok"):
+        raise ShareError(f"unexpected reply from the share service: {reply!r}")
+    return reply
+
+
+def _post(url: str, data: bytes, headers: dict[str, str], timeout: float) -> Any:
+    """One POST. HTTP errors become ShareError; connection errors propagate as URLError."""
+    req = urllib.request.Request(url, data=data, method="POST", headers=headers)
+    try:
+        with urllib.request.urlopen(req, timeout=timeout) as resp:  # noqa: S310 - fixed https hosts
+            return json.loads(resp.read().decode("utf-8"))
     except urllib.error.HTTPError as exc:
         try:
             detail = json.loads(exc.read().decode("utf-8")).get("error", "")
         except Exception:  # noqa: BLE001
             detail = ""
         raise ShareError(f"share service answered {exc.code}: {detail or exc.reason}") from exc
-    except urllib.error.URLError as exc:
-        raise ShareError(f"could not reach the share service: {exc.reason}") from exc
-    if not isinstance(reply, dict) or not reply.get("ok"):
-        raise ShareError(f"unexpected reply from the share service: {reply!r}")
-    return reply
 
 
 def sanitize_report(report: dict[str, Any]) -> dict[str, Any]:

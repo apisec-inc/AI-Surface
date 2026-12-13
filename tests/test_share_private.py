@@ -39,6 +39,43 @@ def test_upload_sends_private_flag(monkeypatch: pytest.MonkeyPatch) -> None:
     assert seen["body"]["private"] is False
 
 
+def test_upload_falls_back_when_default_host_does_not_resolve(monkeypatch: pytest.MonkeyPatch) -> None:
+    import socket
+    import urllib.error
+
+    calls: list = []
+
+    class _Resp:
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *a):
+            return False
+
+        def read(self):
+            return json.dumps({"ok": True, "url": "https://fallback/r/x/"}).encode()
+
+    def fake_urlopen(req, timeout=0):
+        calls.append(req.full_url)
+        if "share.ai-surface.apisec.ai" in req.full_url:
+            raise urllib.error.URLError(socket.gaierror(8, "nodename nor servname provided"))
+        return _Resp()
+
+    monkeypatch.delenv("AI_SURFACE_SHARE_URL", raising=False)
+    monkeypatch.setattr(share.urllib.request, "urlopen", fake_urlopen)
+    reply = share.upload({"findings": [], "tool_version": "t"}, email="a@b.co", token=None, repository="r")
+    assert reply["ok"] is True
+    assert calls == [share.DEFAULT_SHARE_URL + "/share", share.FALLBACK_SHARE_URL + "/share"]
+
+    # A user-set endpoint never falls back.
+    calls.clear()
+    monkeypatch.setenv("AI_SURFACE_SHARE_URL", "https://share.ai-surface.apisec.ai")
+    monkeypatch.setattr(share, "DEFAULT_SHARE_URL", "https://other.example")
+    with pytest.raises(share.ShareError):
+        share.upload({"findings": [], "tool_version": "t"}, email="a@b.co", token=None, repository="r")
+    assert len(calls) == 1
+
+
 def test_cli_private_flag_reaches_upload(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("AI_SURFACE_STATE_DIR", str(tmp_path / "state"))
     (tmp_path / "repo").mkdir()

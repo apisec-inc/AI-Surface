@@ -4,7 +4,7 @@ All notable changes to `ai-surface` will be documented in this file. The format 
 
 ## [Unreleased]
 
-## [1.2.0] - 2026-12-08
+## [1.2.0] - 2026-12-13
 
 **Share a report with your team.** `ai-surface share` scans, uploads the findings summary and prints a link to the hosted viewer, so a developer can send the result to a security lead instead of pasting a terminal.
 
