@@ -256,7 +256,7 @@ The Action is a thin shell. All the logic is in the Python CLI; the Action just 
 - `mcp_server.py` exposes `scan_ai_surface` and `check_new_ai_surface` over stdio. The `mcp` package is imported lazily and both the 2.x (`MCPServer`) and 1.x (`FastMCP`) server classes are supported; without the package the command explains the `[mcp]` extra. The tool functions are plain functions and are unit-tested without the SDK.
 - `claude_code_hook.py` reads a Claude Code hook payload on stdin. `SessionStart` seeds the baseline; `PostToolUse` diffs and, when surface was added or expanded, prints `hookSpecificOutput.additionalContext` plus a `systemMessage`. It always exits 0 and refuses to scan a home directory or filesystem root.
 
-`ai-surface init --claude-code` writes the two config entries and is idempotent. See [docs/INTEGRATIONS.md](INTEGRATIONS.md).
+`ai-surface init --agent claude-code` (alias `--claude-code`) writes the two config entries and is idempotent; the other `--agent` values write or print the MCP entry for Cursor, VS Code, OpenCode, Codex and Windsurf. `ai-surface doctor` reports what is wired. See [docs/INTEGRATIONS.md](INTEGRATIONS.md).
 
 ## Adding a new detector
 

@@ -43,7 +43,17 @@ The tool does not write to any temporary or hidden location of its own. No `~/.c
 | `ai-surface scan ...` (CLI, any flags) | **None.** Runs entirely offline. Can be executed on a host with no network interface, in an air-gapped container, or behind a strict firewall. |
 | `ai-surface compare ...` | **None.** Reads two local JSON files. |
 | `ai-surface version` | **None.** Prints a version string. |
-| GitHub Action wrapper | **One outbound HTTPS call**, to `api.github.com`, to post or update a PR comment. Uses the `GITHUB_TOKEN` the workflow passes in. No other endpoint is contacted. |
+| GitHub Action wrapper | **One outbound HTTPS call**, to `api.github.com`, to post or update a PR comment. Uses the `GITHUB_TOKEN` the workflow passes in. No other endpoint is contacted. With the optional `upload-key` input set, a second call sends the report to the share service (see below). |
+| `ai-surface share ...` (since 1.2.0) | **One outbound HTTPS call, chosen by the user each time**, to `share.ai-surface.apisec.ai` (or `AI_SURFACE_SHARE_URL`). See "What `share` sends" below. |
+| `ai-surface init`, `doctor`, `mcp`, `hook claude-code` | **None.** |
+
+### What `share` sends, and what the service keeps
+
+`ai-surface share` exists so a developer can hand a report to a colleague as a link instead of a pasted terminal. It runs only when typed, shows a consent line, and asks for a work email the first time (the service answers with a token that is stored in the per-user state directory; `share --forget` removes it).
+
+Sent: the same JSON `scan --output json` produces (surfaces, risk flags, file paths relative to the repository, framework and compliance mappings), the repository's directory name, the tool version, and the email or token. Not sent: source code, secret values (the secrets detector records name and type only), the absolute local path, anything about the machine.
+
+Kept by the service: the report for 90 days, then deleted; the sender's email, email domain and share count; per report, the repository name, tool version, finding count and timestamps. For an open link, nothing is recorded about viewers. For a `--private` link, a viewer verifies a work email with a one-time code, and the service records that email and domain against that report for 30 days.
 
 The tool does not emit telemetry of any kind. There is no anonymous usage ping, no update check, no remote configuration fetch, and no opt-in option to enable any of these later. The code path simply does not exist in the project, so there is nothing to configure on or off.
 
@@ -98,4 +108,5 @@ If any of these produces unexpected network activity attributable to `ai-surface
 
 | Date | Change |
 |---|---|
+| 2026-12-13 | Added the `share` section for 1.2.0: the one command that sends anything, what it sends, and what the service keeps. |
 | 2026-05-28 | Initial publication alongside v0.5.3. |

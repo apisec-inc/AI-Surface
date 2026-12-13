@@ -19,9 +19,10 @@ Both are local, offline, and read-only. Nothing about your code leaves the machi
 ## One-command setup for Claude Code
 
 ```bash
-pip install "apisec-ai-surface[mcp]"   # or: pipx install "apisec-ai-surface[mcp]"
+pipx install "apisec-ai-surface[mcp]"   # or: pip install "apisec-ai-surface[mcp]"
 cd your-repo
-ai-surface init --claude-code
+ai-surface init --agent claude-code     # --claude-code still works as an alias
+ai-surface doctor
 ```
 
 This writes two project-scoped entries and merges with anything already present:

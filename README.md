@@ -231,11 +231,12 @@ Two pieces, both local, offline, and read-only:
 Set both up for a repo with one command:
 
 ```bash
-pip install "apisec-ai-surface[mcp]"   # the MCP server needs Python 3.10+; the hook has no extra needs
-ai-surface init --claude-code
+pipx install "apisec-ai-surface[mcp]"   # the MCP server needs Python 3.10+; the hook has no extra needs
+ai-surface init --agent claude-code      # or: cursor, vscode, opencode, codex, windsurf
+ai-surface doctor                        # confirms what is wired
 ```
 
-This writes the hook into `.claude/settings.json` and the server into `.mcp.json`, merging with anything already there. Start `claude` in the repo and approve both when prompted.
+For Claude Code this writes the hook into `.claude/settings.json` and the server into `.mcp.json`, merging with anything already there; start `claude` in the repo and approve both when prompted. For Cursor, VS Code and OpenCode it writes the MCP server into their project config; for Codex and Windsurf it prints the lines for their home-directory config. The agent skill, which tells the agent when to run a check without being asked, installs with `npx skills add apisec-inc/AI-Surface` ([skills.sh listing](https://skills.sh/apisec-inc/ai-surface)).
 
 For Cursor and other MCP clients, register the server as a stdio command:
 
@@ -379,7 +380,9 @@ Editor and agent integrations:
 
 | Command | What it does |
 |---|---|
-| `ai-surface init --claude-code` | Wire the hook and the MCP server into this repo's Claude Code config |
+| `ai-surface init --agent <name>` | Wire the editor integration for `claude-code` (hook + MCP), `cursor`, `vscode`, `opencode`, `codex` or `windsurf` (MCP server); `--claude-code` is kept as an alias |
+| `ai-surface doctor` | Check the install: binary on PATH, Python, the `[mcp]` extra, and which agent configs in this repo reference ai-surface |
+| `ai-surface share [path] [--private]` | Scan and upload the findings summary, print a 90-day link; `--private` makes viewers verify a work email with a one-time code |
 | `ai-surface mcp` | Run the MCP server over stdio (needs the `[mcp]` extra, Python 3.10+) |
 | `ai-surface hook claude-code` | The Claude Code `PostToolUse` / `SessionStart` hook; reads the payload on stdin |
 | `ai-surface hook claude-code --reset` | Forget the hook's rolling baseline for the current repo |
@@ -480,6 +483,7 @@ Trivy checks container images, Gitleaks checks git history, an SCA checks depend
 
 | Version | Status | What's in it |
 |---|---|---|
+| v1.2 | Shipped | `ai-surface share` with a hosted report page and `--private` links (viewer verifies a work email); agent skill on skills.sh; `llms.txt`; `init --agent` for six coding agents; `doctor`. |
 | v1.1 | Shipped | MCP server (`ai-surface mcp`) for Claude Code, Cursor, Windsurf, Cline; Claude Code post-edit hook; `ai-surface init --claude-code`. |
 | v1.1.1 | Shipped | Fix confirmation: the hook and the MCP diff report cleared risks, so a fix gets an all-clear; once an approval gate is detected the remediation says so instead of asking for one. |
 | v1.0 | Shipped | 8-category mapping, MCP + agent + RAG audits, OWASP + EU/NIST/ISO governance mapping, AI-BOM + SARIF, interactive `--ui` map, frozen schema 1.0, GitHub Action with PR diff comments, `--baseline` and `--fail-on` gates. |
