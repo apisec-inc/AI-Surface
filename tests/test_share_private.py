@@ -76,6 +76,15 @@ def test_upload_falls_back_when_default_host_does_not_resolve(monkeypatch: pytes
     assert len(calls) == 1
 
 
+def test_upload_refuses_non_https_endpoint(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("AI_SURFACE_SHARE_URL", "http://share.example.com")
+    with pytest.raises(share.ShareError, match="https"):
+        share.upload({"findings": [], "tool_version": "t"}, email="a@b.co", token=None, repository="r")
+    assert share._allowed_endpoint("http://127.0.0.1:8000/share")
+    assert share._allowed_endpoint("https://share.ai-surface.apisec.ai/share")
+    assert not share._allowed_endpoint("file:///etc/passwd")
+
+
 def test_cli_private_flag_reaches_upload(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("AI_SURFACE_STATE_DIR", str(tmp_path / "state"))
     (tmp_path / "repo").mkdir()

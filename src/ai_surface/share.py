@@ -20,6 +20,7 @@ import os
 import re
 import socket
 import urllib.error
+import urllib.parse
 import urllib.request
 from pathlib import Path
 from typing import Any
@@ -126,11 +127,22 @@ def upload(report: dict[str, Any], *, email: str | None, token: str | None,
     return reply
 
 
+def _allowed_endpoint(url: str) -> bool:
+    """Only https, or plain http to the local machine for development."""
+    parts = urllib.parse.urlsplit(url)
+    if parts.scheme == "https":
+        return True
+    return parts.scheme == "http" and parts.hostname in {"127.0.0.1", "localhost", "::1"}
+
+
 def _post(url: str, data: bytes, headers: dict[str, str], timeout: float) -> Any:
     """One POST. HTTP errors become ShareError; connection errors propagate as URLError."""
+    if not _allowed_endpoint(url):
+        raise ShareError(f"share endpoint must be https (got {url!r}); check AI_SURFACE_SHARE_URL")
     req = urllib.request.Request(url, data=data, method="POST", headers=headers)
     try:
-        with urllib.request.urlopen(req, timeout=timeout) as resp:  # noqa: S310 - fixed https hosts
+        # Scheme is checked above: https, or http to localhost only.
+        with urllib.request.urlopen(req, timeout=timeout) as resp:  # noqa: S310  # nosec B310
             return json.loads(resp.read().decode("utf-8"))
     except urllib.error.HTTPError as exc:
         try:
