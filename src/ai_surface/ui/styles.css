@@ -234,7 +234,7 @@ code, pre, .mono { font-family: var(--font-mono); }
 .map-wrap svg { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
 
 .map-legend {
-  position: absolute; left: 16px; bottom: 14px; z-index: 3;
+  position: absolute; left: 16px; bottom: 14px; z-index: 3; pointer-events: none;
   display: flex; flex-wrap: wrap; gap: 6px 14px; align-items: center;
   padding: 9px 13px; border-radius: 12px;
   background: var(--surface-2); border: 1px solid var(--line);
@@ -247,7 +247,7 @@ code, pre, .mono { font-family: var(--font-mono); }
 .map-legend .sw.ring { background: transparent; box-shadow: 0 0 0 2px currentColor; }
 
 .map-hint {
-  position: absolute; right: 16px; top: 14px; z-index: 3;
+  position: absolute; right: 16px; top: 14px; z-index: 3; pointer-events: none;
   font-size: 11px; color: var(--text-3);
   background: var(--surface-2); border: 1px solid var(--line);
   padding: 5px 10px; border-radius: 99px;
@@ -259,6 +259,8 @@ code, pre, .mono { font-family: var(--font-mono); }
 .node { cursor: pointer; }
 .node .disc { transition: transform var(--med) var(--ease), filter var(--med); transform-box: fill-box; transform-origin: center; }
 .node-hub:hover .disc { transform: scale(1.14); }
+.node-more .disc { stroke-dasharray: 4 3; }
+.node-more:hover .disc, .graph.dim .node-more.related .disc { transform: scale(1.14); stroke-dasharray: none; }
 .node-leaf:hover .disc, .node-leaf.hot .disc { transform: scale(1.9); filter: drop-shadow(0 0 9px currentColor); }
 .node-leaf.hot .ring { stroke-width: 3; }
 .node-leaf.hot .lbl { font-size: 13px; }

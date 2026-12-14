@@ -4,6 +4,9 @@ All notable changes to `ai-surface` will be documented in this file. The format 
 
 ## [Unreleased]
 
+### Changed
+- **Map layout for large applications.** Each category's wedge is sized by how many nodes it shows (square-root weighted), a category draws at most 24 nodes with assessed ones first and folds the rest into a "+N more" node that lists them on click, bands are spread so stacked rings do not touch, labelled groups keep room for their labels, and the outer ring stays clear of the legend. A 147-agent repository now reads as a map instead of a smear. Live on the hosted share page; the local `--ui` picks it up in the next release.
+
 ## [1.2.1] - 2026-12-13
 
 **The map, reworked.** Same engine as 1.2.0; this release brings the viewer used by `scan --ui` level with the hosted share page after a day of hands-on review.

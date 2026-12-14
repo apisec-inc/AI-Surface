@@ -766,7 +766,9 @@ python3 -m http.server 8000
     const rect = wrap.getBoundingClientRect();
     const W = Math.max(600, Math.round(rect.width || 1000));
     const H = Math.max(500, Math.round(rect.height || 688));
-    const cx = W / 2, cy = H / 2;
+    // centre sits a little above the middle: the legend occupies the bottom strip
+    const LEGEND_ZONE = 64;
+    const cx = W / 2, cy = (H - LEGEND_ZONE) / 2 + 8;
 
     const byCat = {};
     FINDINGS.forEach((f) => { (byCat[f.category] = byCat[f.category] || []).push(f); });
@@ -796,12 +798,24 @@ python3 -m http.server 8000
     g.appendChild(edgeLayer); g.appendChild(nodeLayer);
 
     // radii scale to fit the viewport regardless of count
-    const minWH = Math.min(W, H);
-    const hubR = minWH * 0.205;
-    const leafBase = minWH * 0.40;   // first ring of leaves
-    const leafMax = minWH * 0.455;   // outer ring (crowded categories band outward), clear of the legend
-    const sector = (Math.PI * 2) / cats.length;  // angular wedge owned by each category
+    // Outer ring stays inside the panel above the legend; the three bands of
+    // leaves spread over at least 100px so stacked rings do not touch.
+    const minWH = Math.min(W, H - LEGEND_ZONE);
+    const hubR = minWH * 0.21;
+    const leafMax = Math.min(minWH * 0.47, Math.min(cy, H - LEGEND_ZONE - cy, W / 2) - 26);
+    const leafBase = leafMax - Math.max(100, minWH * 0.12);   // first ring of leaves
+    // Each category owns an angular wedge sized by how many leaves it shows
+    // (square-root weighted, so one huge category cannot squeeze the others
+    // into slivers). A category draws at most MAX_LEAVES individual nodes,
+    // assessed ones first; the rest fold into one "+N more" node.
+    const MAX_LEAVES = 24;
     const startAngle = -Math.PI / 2; // top
+    const shownCount = (cat) => Math.min(byCat[cat].length, MAX_LEAVES + 1);
+    const weights = cats.map((cat) => 1 + Math.sqrt(shownCount(cat)));
+    const weightSum = weights.reduce((a, b) => a + b, 0);
+    const sectors = weights.map((w) => (w / weightSum) * Math.PI * 2);
+    const sectorStart = [];
+    sectors.reduce((acc, s, i) => { sectorStart[i] = acc; return acc + s; }, startAngle);
 
     // --- center node ---
     const center = mk(NS, "g"); center.setAttribute("class", "node node-center");
@@ -828,10 +842,15 @@ python3 -m http.server 8000
 
     // --- hubs + leaves ---
     cats.forEach((cat, i) => {
-      const ang = startAngle + (i / cats.length) * Math.PI * 2;
+      const sector = sectors[i];
+      const ang = sectorStart[i] + sector / 2;   // hub sits in the middle of its wedge
       const hx = cx + Math.cos(ang) * hubR;
       const hy = cy + Math.sin(ang) * hubR;
-      const leaves = byCat[cat];
+      const all = byCat[cat];
+      // assessed first (highest severity first), then the rest in scan order
+      const ordered = all.slice().sort((a, b) => (SEV_RANK[b.severity] || 0) - (SEV_RANK[a.severity] || 0));
+      const leaves = ordered.slice(0, MAX_LEAVES);
+      const hidden = all.length - leaves.length;
       const m = catMeta(cat);
 
       // edge center -> hub (tagged so hover can light up only this wedge)
@@ -842,7 +861,7 @@ python3 -m http.server 8000
       edgeLayer.appendChild(hubEdge);
 
       // hub size by child count
-      const hr = 13 + Math.min(leaves.length, 12) * 1.6;
+      const hr = 13 + Math.min(all.length, 12) * 1.6;
 
       const hub = mk(NS, "g");
       hub.setAttribute("class", "node node-hub");
@@ -851,7 +870,7 @@ python3 -m http.server 8000
       hub.appendChild(ringEl(NS, hx, hy, hr + 7, cc, 1.6, .6));
       hub.appendChild(disc(NS, hx, hy, hr, `color-mix(in srgb, ${cc} 42%, var(--hub-fill))`, cc, 2.2));
       // category count
-      const ct = text(NS, hx, hy + 4, String(leaves.length), "count");
+      const ct = text(NS, hx, hy + 4, String(all.length), "count");
       ct.setAttribute("text-anchor", "middle"); ct.setAttribute("fill", "var(--text)");
       hub.appendChild(ct);
       // hub label (outside)
@@ -866,18 +885,48 @@ python3 -m http.server 8000
       // never visually overlap (a leaf only ever sits under its real hub).
       // Crowded categories fan into concentric radial bands instead of widening
       // past their wedge, so a large app stays legible.
-      const n = leaves.length;
-      const arc = n <= 1 ? 0 : Math.min(sector * 0.74, 0.16 * n);
-      const bands = Math.max(1, Math.ceil(n / 6));
+      const slots = leaves.length + (hidden > 0 ? 1 : 0);   // the "+N more" node takes a slot
+      const n = slots;
+      const bands = Math.min(3, Math.max(1, Math.ceil(n / 8)));
+      const perBand = Math.ceil(n / bands);
+      // Small groups stay compact (labelled, ~44px apart so labels do not
+      // collide); large groups use most of their wedge.
+      const labelled = leaves.length <= 8;
+      const needed = (perBand * (labelled ? 44 : 34)) / leafBase;
+      const arc = n <= 1 ? 0 : (labelled ? Math.min(sector * 0.86, needed) : Math.max(Math.min(sector * 0.86, needed), sector * 0.7));
       const bandGap = bands > 1 ? (leafMax - leafBase) / (bands - 1) : 0;
-      leaves.forEach((f, j) => {
+      const slotPos = (j) => {
         const band = j % bands;
         const t = n === 1 ? 0 : (j / (n - 1)) - 0.5;
         const la = ang + t * arc;
         const lr = leafBase + band * bandGap;
-        const lx2 = cx + Math.cos(la) * lr;
-        const ly2 = cy + Math.sin(la) * lr;
-
+        return { la, lx: cx + Math.cos(la) * lr, ly: cy + Math.sin(la) * lr };
+      };
+      if (hidden > 0) {
+        // the fold node: everything past the cap, click to list them
+        const { la, lx: mx, ly: my } = slotPos(slots - 1);
+        const mr = 15;
+        const me = edge(NS, hx, hy, mx, my, 1.5, .75);
+        me.dataset.cat = cat; me.style.stroke = cc; edgeLayer.appendChild(me);
+        const more = mk(NS, "g");
+        more.setAttribute("class", "node node-more");
+        more.dataset.cat = cat; more.dataset.more = String(hidden);
+        more.dataset.x = String(mx); more.dataset.y = String(my); more.dataset.r = String(mr);
+        more.appendChild(disc(NS, mx, my, mr, `color-mix(in srgb, ${cc} 22%, var(--hub-fill))`, cc, 1.6, "disc"));
+        const mt = text(NS, mx, my + 4, `+${hidden}`, "count");
+        mt.setAttribute("text-anchor", "middle"); mt.setAttribute("fill", "var(--text)");
+        more.appendChild(mt);
+        const showLeft = Math.cos(la) < 0;
+        const ml = text(NS, mx + (showLeft ? -(mr + 7) : (mr + 7)), my + 4, `${hidden} more ${m.label.toLowerCase()}`, "lbl");
+        ml.setAttribute("text-anchor", showLeft ? "end" : "start");
+        more.appendChild(ml);
+        const mtitle = mk(NS, "title");
+        mtitle.textContent = `${hidden} more ${m.label}; click to list them`;
+        more.appendChild(mtitle);
+        nodeLayer.appendChild(more);
+      }
+      leaves.forEach((f, j) => {
+        const { la, lx: lx2, ly: ly2 } = slotPos(j);
         const leafEdge = edge(NS, hx, hy, lx2, ly2, 1.5, .75);
         leafEdge.dataset.cat = cat;
         leafEdge.dataset.id = String(f._id);
@@ -912,7 +961,7 @@ python3 -m http.server 8000
         node.appendChild(d);
 
         // short label (only when not too crowded, else show on hover via title)
-        if (n <= 8) {
+        if (leaves.length <= 8) {
           const showLeft = Math.cos(la) < 0;
           const tl = text(NS, lx2 + (showLeft ? -(r + 7) : (r + 7)), ly2 + 4, shortName(f.surface), "lbl");
           tl.setAttribute("text-anchor", showLeft ? "end" : "start");
@@ -987,7 +1036,7 @@ python3 -m http.server 8000
     let tip = wrap.querySelector(".map-tip");
     if (!tip) { tip = document.createElement("div"); tip.className = "map-tip"; wrap.appendChild(tip); }
 
-    const nodes = Array.from(g.querySelectorAll(".node-leaf, .node-hub")).map((el) => ({
+    const nodes = Array.from(g.querySelectorAll(".node-leaf, .node-hub, .node-more")).map((el) => ({
       el, x: Number(el.dataset.x), y: Number(el.dataset.y), r: Number(el.dataset.r) || 10,
       leaf: el.classList.contains("node-leaf"),
     }));
@@ -1037,8 +1086,9 @@ python3 -m http.server 8000
       const cat = el.dataset.cat;
       const items = FINDINGS.filter((f) => f.category === cat);
       const assessed = items.filter((f) => f.severity).length;
+      const more = el.dataset.more ? `${el.dataset.more} more ${catMeta(cat).label.toLowerCase()} (not drawn)` : "";
       tip.innerHTML = `
-        <div class="t-name">${esc(catMeta(cat).label)}</div>
+        <div class="t-name">${esc(more || catMeta(cat).label)}</div>
         <div class="t-row"><span class="t-cat" style="--c:${catColor(cat)}">${items.length} surface${items.length === 1 ? "" : "s"}</span>
           <span class="t-sev none">${assessed} assessed, ${items.length - assessed} inventoried</span></div>
         <div class="t-file">${esc(catMeta(cat).desc)}</div>

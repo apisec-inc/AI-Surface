@@ -42,7 +42,7 @@ Findings map to the OWASP LLM Top 10 and the EU AI Act, NIST AI RMF, and ISO 420
 
 ![ai-surface attack surface map](https://raw.githubusercontent.com/apisec-inc/AI-Surface/main/docs/images/surface-map.png)
 
-<sub>The optional <code>--ui</code> map shows detected AI surfaces as nodes grouped by category. It is served on loopback and runs locally.</sub>
+<sub>The map for the openai-agents-python repository: one hue per category, assessed risks ringed by severity, and a category past 24 nodes folded into a "+N more" node. The same viewer runs locally with <code>--ui</code> and serves shared reports.</sub>
 
 </div>
 
