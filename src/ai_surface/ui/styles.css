@@ -266,8 +266,9 @@ code, pre, .mono { font-family: var(--font-mono); }
 
 /* pointer tooltip for leaves */
 .map-tip {
-  /* docked top-right, under the hint, so it never covers the nodes */
+  /* placed by script: opposite side from the pointer, at the pointer's height */
   position: absolute; right: 16px; top: 52px; z-index: 6; pointer-events: none;
+  transition: opacity var(--fast) var(--ease), top .12s ease-out;
   width: 280px; max-width: calc(100% - 32px); padding: 12px 14px; border-radius: 10px;
   background: var(--surface-solid, var(--surface)); border: 1px solid var(--line-2);
   box-shadow: 0 14px 34px -12px rgba(0,0,0,.45), 0 0 0 1px var(--line);
@@ -909,8 +910,10 @@ a.topbar-btn { text-decoration: none; }
 .gov-compact { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; }
 .gov-badges { display: flex; gap: 8px; flex-wrap: wrap; flex: 1; min-width: 200px; }
 .gov-badge { font-size: 12px; font-weight: 600; padding: 6px 12px; border-radius: 99px;
-  background: var(--bg-2); border: 1px solid var(--line); color: var(--text); cursor: help; }
-.gov-badge:hover { border-color: var(--brand-2); }
+  background: var(--bg-2); border: 1px solid var(--line); color: var(--text); cursor: default;
+  text-decoration: none; display: inline-block; }
+a.gov-badge { cursor: pointer; }
+.gov-badge:hover { border-color: var(--brand-2); color: var(--brand); }
 
 /* ---- API table (dense, scales to hundreds of endpoints) ------------------- */
 .api-table-wrap { margin-top: 12px; border: 1px solid var(--line); border-radius: var(--radius-sm); overflow: hidden; }

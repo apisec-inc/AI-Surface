@@ -45,6 +45,17 @@
   };
   const catColor = (c) => CAT_COLOR[c] || "#64748b";
 
+  // Official pages for the governance frameworks the report maps to. A badge
+  // becomes a link when its name matches; otherwise it stays a label.
+  const FRAMEWORK_URLS = [
+    [/eu ai act/i, "https://digital-strategy.ec.europa.eu/en/policies/regulatory-framework-ai"],
+    [/nist/i, "https://www.nist.gov/itl/ai-risk-management-framework"],
+    [/42001/i, "https://www.iso.org/standard/42001"],
+    [/owasp/i, "https://genai.owasp.org/llm-top-10/"],
+    [/mitre|atlas/i, "https://atlas.mitre.org/"],
+  ];
+  const frameworkUrl = (name) => { const hit = FRAMEWORK_URLS.find(([re]) => re.test(String(name || ""))); return hit ? hit[1] : ""; };
+
   // OWASP LLM Top 10 (2025) · for badge tooltips.
   const OWASP = {
     LLM01: "Prompt Injection",
@@ -992,9 +1003,21 @@ python3 -m http.server 8000
       let best = null, bestD = Infinity;
       for (const n of nodes) {
         const d = Math.hypot(n.x - p.x, n.y - p.y);
-        if (d <= Math.max(n.r + 14, 22) && d < bestD) { bestD = d; best = n; }
+        if (d <= Math.max(n.r + 18, 26) && d < bestD) { bestD = d; best = n; }
       }
       return best;
+    };
+    // The card sits on the opposite side of the map from the pointer, at the
+    // pointer's height, so it is always in view next to what is being inspected
+    // and never under the hand. Clamped inside the panel.
+    const placeTip = (e) => {
+      const r = wrap.getBoundingClientRect();
+      const x = e.clientX - r.left, y = e.clientY - r.top;
+      const h = tip.offsetHeight || 120;
+      const top = Math.min(Math.max(y - h / 2, 52), Math.max(r.height - h - 56, 52));
+      tip.style.top = `${Math.round(top)}px`;
+      if (x > r.width * 0.5) { tip.style.left = "16px"; tip.style.right = "auto"; }
+      else { tip.style.right = "16px"; tip.style.left = "auto"; }
     };
     const showLeafTip = (el) => {
       const f = FINDINGS[Number(el.dataset.id)];
@@ -1042,7 +1065,12 @@ python3 -m http.server 8000
       }
     };
 
-    svg.addEventListener("mousemove", (e) => { const p = toSvg(e); if (p) setHot(nearest(p)); });
+    svg.addEventListener("mousemove", (e) => {
+      const p = toSvg(e);
+      if (!p) return;
+      setHot(nearest(p));
+      if (hot) placeTip(e);
+    });
     svg.addEventListener("mouseleave", () => setHot(null));
     svg.addEventListener("click", (e) => {
       const p = toSvg(e);
@@ -1147,8 +1175,13 @@ python3 -m http.server 8000
     const bom = `<a class="gov-bom" href="./ai-bom.json" download="ai-bom.json">${icon("download")}<span>Download AI-BOM</span><span class="gov-bom-sub">CycloneDX</span></a>`;
     const head = `<div class="panel-head"><h2>${icon("gov")}Governance evidence</h2><span class="grow"></span><span class="sub">evidence for, not a compliance claim</span></div>`;
     const badges = fws.length
-      ? `<div class="gov-badges">${fws.map((fw) =>
-          `<span class="gov-badge" title="${esc((fw.provides || []).join("  •  "))}">${esc(fw.name)}</span>`).join("")}</div>`
+      ? `<div class="gov-badges">${fws.map((fw) => {
+          const url = frameworkUrl(fw.name);
+          const tip = esc((fw.provides || []).join("  •  "));
+          return url
+            ? `<a class="gov-badge" href="${url}" target="_blank" rel="noopener" title="${tip}">${esc(fw.name)} ↗</a>`
+            : `<span class="gov-badge" title="${tip}">${esc(fw.name)}</span>`;
+        }).join("")}</div>`
       : `<div class="sev-empty">No framework evidence in this scan.</div>`;
     return `
       <div class="panel gov-panel">
