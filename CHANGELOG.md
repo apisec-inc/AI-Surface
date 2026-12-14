@@ -4,6 +4,23 @@ All notable changes to `ai-surface` will be documented in this file. The format 
 
 ## [Unreleased]
 
+## [1.2.1] - 2026-12-13
+
+**The map, reworked.** Same engine as 1.2.0; this release brings the viewer used by `scan --ui` level with the hosted share page after a day of hands-on review.
+
+### Changed
+- **Map colours.** Every category has its own hue (agents orange, MCP servers red, LLM SDKs lemon, env keys peach, RAG lime, gateways grapefruit, infra amber, APIs mint) on nodes, hubs and edges, so an inventory-only repository still reads as a map. Severity colours are reserved for assessed nodes, which also carry the glowing risk ring. The legend lists the categories present.
+- **Hover and click resolve by nearest node centre**, in the map's own coordinates, instead of DOM hit-testing. In a crowded fan the invisible hit areas overlapped and the wrong node, or none, responded; nearest-centre is deterministic for every node, and taps work on touch screens.
+- **Hover card.** A card at the pointer's height on the opposite side of the map shows the surface name, category, severity or "inventoried", verdict and file; hovering a category hub shows its count and split. Solid background in light mode.
+- **Layout.** The page is 1600px wide (was 1240px), the map panel is about a third taller, and the drawing uses the panel's real size instead of a fixed 16:11 box, so large applications spread out.
+- **Governance badges link** to the official framework pages (EU AI Act, NIST AI RMF, ISO/IEC 42001, OWASP LLM Top 10, MITRE ATLAS) in a new tab.
+- `share` accepts only `https` endpoints (plain `http` is allowed for localhost during development), so a mistyped `AI_SURFACE_SHARE_URL` cannot send a report in the clear.
+
+### Fixed
+- Switching the colour theme redrew the map without re-attaching hover and click, so the map went inert until the page was reloaded. The toggle now re-wires it.
+- The hosted share banner showed dates in 1970 because two date helpers shared a name; the epoch helper has its own name.
+- CI: the test matrix is pinned to `ubuntu-24.04` (the floating image dropped Python 3.9) and one failing leg no longer cancels the others.
+
 ## [1.2.0] - 2026-12-13
 
 **Share a report with your team.** `ai-surface share` scans, uploads the findings summary and prints a link to the hosted viewer, so a developer can send the result to a security lead instead of pasting a terminal.

@@ -6,7 +6,7 @@
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
 [![Python 3.9+](https://img.shields.io/badge/python-3.9%2B-blue.svg)](https://www.python.org/downloads/)
-[![Version](https://img.shields.io/badge/version-1.2.0-blue.svg)](https://github.com/apisec-inc/AI-Surface/blob/main/CHANGELOG.md)
+[![Version](https://img.shields.io/badge/version-1.2.1-blue.svg)](https://github.com/apisec-inc/AI-Surface/blob/main/CHANGELOG.md)
 [![Tests](https://img.shields.io/badge/tests-passing-brightgreen.svg)](https://github.com/apisec-inc/AI-Surface/tree/main/tests)
 [![Runs offline](https://img.shields.io/badge/no_telemetry-runs_offline-brightgreen.svg)](https://github.com/apisec-inc/AI-Surface/blob/main/docs/PRIVACY.md)
 
@@ -254,7 +254,7 @@ After installing `ai-surface`, you can open the interactive AI attack-surface ma
 ai-surface scan . --ui
 ```
 
-The UI shows detected AI surfaces as nodes grouped by category, with risk indicators, governance badges, evidence, and AI-BOM download where available.
+The UI shows detected AI surfaces as a radial map, one hue per category, with assessed risks marked by severity and a glowing ring. Hover a node for its name, category, verdict and file; click it for the evidence, remediation and runtime notes; click a category hub to list that category. Governance badges link to the framework pages, and the AI-BOM downloads from the top bar. The same viewer serves a shared report at `share.ai-surface.apisec.ai`.
 
 The UI is served locally over `127.0.0.1` from a temporary directory.
 
