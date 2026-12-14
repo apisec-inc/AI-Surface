@@ -300,8 +300,10 @@
     const next = document.documentElement.getAttribute("data-theme") === "dark" ? "light" : "dark";
     document.documentElement.setAttribute("data-theme", next);
     try { localStorage.setItem("ai-surface-theme", next); } catch (_) {}
-    // map colors are baked from CSS vars at draw time -> redraw
-    if (REPORT) drawMap();
+    // map colors are baked from CSS vars at draw time -> redraw. The redraw
+    // builds a new <svg>, so hover and click have to be wired to it again;
+    // without this, the map went inert after every theme switch.
+    if (REPORT) { drawMap(); wireMapInteraction(); }
   }
 
   /* ======================================================================== *
